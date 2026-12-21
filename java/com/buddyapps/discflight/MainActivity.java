@@ -117,6 +117,7 @@ public class MainActivity extends Activity {
         boolean ratingAdjusted() { return turn<=-3; }
         double effectiveTurn() { return Math.max(-5,Math.min(1,fieldTurn()+stability)); }
         double effectiveFade() { return Math.max(0,fieldFade()+stability*.5); }
+        String stabilityShort() { return stability<0?"US":stability>0?"OS":"S"; }
         String stabilityLabel() {
             return stability<0?"Understable":stability>0?"Overstable":"Neutral";
         }
@@ -255,7 +256,9 @@ public class MainActivity extends Activity {
             case "latitude 64": return "Opto,Opto Air,Opto Ice,Opto X,Gold,Gold Orbit,Zero Hard,Zero Medium,Zero Soft,Retro,Retro Burst,Moonshine,Grip,Frost,Royal Grand";
             case "westside": return "VIP,VIP Ice,VIP-X,Tournament,Origio,Origio Burst,BT Hard,BT Medium,BT Soft,Moonshine,Elasto";
             case "mvp": case "axiom": case "streamline": return "Neutron,Cosmic Neutron,Proton,Plasma,Eclipse,Fission,Electron,R2 Neutron,Total Eclipse,Prism Proton,Prism Plasma";
-            case "prodigy": return "300,300 Soft,350G,400,400G,400 Glow,500,500 Spectrum,750,750G,750 Spectrum,200,Air Spectrum,ION";
+            case "prodigy": return "300,300 Soft,350G,400,400G,400 Glow,400 Spectrum,400 Glimmer,500,500 Spectrum,750,750G,750 Spectrum,200,Air Spectrum,ION,Flight Foam";
+            case "hooligan": return "Primo,Primo Glow,Vision,Flux,Hard,Medium,Soft";
+            case "lone star disc": case "lone star": return "Alpha,Bravo,Charlie,Victor,Delta,Glow";
             case "kastaplast": return "K1,K1 Soft,K1 Glow,K1 Hard,K2,K3,K3 Glow,Rubber? ,Tri Metallic".replace("Rubber? ,","");
             case "infinite discs": return "S-Blend,C-Blend,I-Blend,G-Blend,D-Blend,P-Blend,Metal Flake C-Blend,Proto Glow,Swirly";
             case "rpm discs": return "Atomic,Cosmic,Strata,Strata Glow,Magma,Ra,Wing";
@@ -1300,12 +1303,16 @@ public class MainActivity extends Activity {
             new Drill("mid","Distance control","Midrange accuracy","Throw a midrange to a target distance and land inside a 30 ft wide fairway within about 8% of the distance. Distances scale to you.","throws","Hit the target","Missed").scaled(.65)
                 .tips(proAccuracy)
                 .levels(new DrillLevel(5,55,70),new DrillLevel(5,65,80),new DrillLevel(8,75,90),new DrillLevel(10,85,100)),
-            new Drill("fairway","Distance control","Fairway driver control","Throw a fairway driver to a target distance, accurately, inside a 40 ft wide fairway. Example: throw 225 ft 5 times. Distances scale to you.","throws","Hit the target","Missed").scaled(.85)
+            new Drill("fairway","Distance control","Fairway driver control","Throw a fairway driver to a target distance, accurately, inside a 40 ft wide fairway. Example: throw 225 ft 5 times. Distances scale to you.","throws","In the fairway at distance","Missed the fairway").scaled(.85)
                 .tips(proAccuracy)
                 .levels(new DrillLevel(5,55,70),new DrillLevel(6,65,80),new DrillLevel(8,75,90),new DrillLevel(10,85,100)),
-            new Drill("distance","Distance control","Distance driver control","Throw a distance driver to a target distance and finish inside a 60 ft wide fairway. Distances scale to you.","throws","Hit the target","Missed").scaled(1.0)
+            new Drill("distance","Distance control","Distance driver control","Throw a distance driver to a target distance and finish inside a 60 ft wide fairway. Distances scale to you.","throws","In the fairway at distance","Missed the fairway").scaled(1.0)
                 .tips(proAccuracy+" More distance comes from clean timing and hip rotation, not from squeezing the disc harder.")
                 .levels(new DrillLevel(5,55,70),new DrillLevel(6,65,80),new DrillLevel(8,75,90),new DrillLevel(10,85,100)),
+            new Drill("tee","Distance control","Tee-shot fairway test","Play it like a tee box: a random hole length and shot shape every throw. Pick the disc you would throw on the course. Hit the fairway (about 40 ft wide) and mark it. Your fairway % shows what to expect on the course.","tee shots","Found the fairway","Missed the fairway").each().scaled(1.0)
+                .lies("Shot: ","Flat backhand, straight hole","Hyzer line, fade right to left (RHBH)","Turnover line, S-curve (RHBH)","Forehand line","Tight wooded fairway, low ceiling","Open hole, wind in your face","Gentle dogleg")
+                .tips("Pro advice: on the course, throw the disc and line you can put in the fairway 8 times out of 10, not the one that goes farthest. Track your fairway % and move toward the shot that scores best.")
+                .levels(new DrillLevel(6,50,75),new DrillLevel(8,60,90),new DrillLevel(10,70,100),new DrillLevel(10,80,110)),
             new Drill("flipup","Throw types","Hyzer flip-ups","Throw an understable disc on a slight hyzer so it flips up to flat and lands flat on the line, not on edge. Distances scale to you.","throws","Flipped up & landed flat","Fell over / burned in").scaled(.8)
                 .tips("Pro advice: start with 10-15 degrees of hyzer and enough speed to flip the disc. If it never flips, throw harder or use a more understable disc. Too much hyzer makes it fade without flipping.")
                 .levels(new DrillLevel(5,55,70),new DrillLevel(6,65,80),new DrillLevel(8,75,90),new DrillLevel(10,85,100)),
@@ -1327,12 +1334,64 @@ public class MainActivity extends Activity {
 
     private int drillsCompleted(Drill d) { return prefs.getInt("train_"+d.id+"_done",0); }
 
+    private int bucketWidth(String id) { return "c1".equals(id)||"c2".equals(id)||"mix".equals(id)?10:25; }
+
+    private void bump(String key) { prefs.edit().putInt(key,prefs.getInt(key,0)+1).apply(); }
+
+    private void recordStat(String id,int feet,boolean hit) {
+        int bucket=bucketWidth(id)==10?feet/10:feet/25;
+        bump("stat_"+id+"_att");bump("stat_"+id+"_b"+bucket+"_att");
+        if(hit){bump("stat_"+id+"_hit");bump("stat_"+id+"_b"+bucket+"_hit");}
+    }
+
+    private void recordAttempt(Drill d,int feet,boolean hit) {
+        if(d.noDistance)return;
+        recordStat(d.id,feet,hit);
+        if("mix".equals(d.id))recordStat(feet<=33?"c1":"c2",feet,hit);
+    }
+
+    private String percent(int hit,int att) { return att==0?"–":Math.round(100.0*hit/att)+"%"; }
+
+    private void addStatsCard() {
+        LinearLayout c=card();
+        c.addView(cardLabel("YOUR PERCENTAGES"));
+        boolean any=false;
+        for(Drill d:drills()) {
+            if(d.noDistance)continue;
+            int att=prefs.getInt("stat_"+d.id+"_att",0);
+            int rounds=prefs.getInt("train_"+d.id+"_rounds",0);
+            if(att==0&&"mix".equals(d.id))continue;
+            if(att==0)continue;
+            any=true;
+            TextView t=new TextView(this);
+            t.setTextColor(INK);t.setTextSize(15);t.setTypeface(null,1);t.setPadding(0,dp(8),0,0);
+            t.setText(d.name+": "+percent(prefs.getInt("stat_"+d.id+"_hit",0),att)+"  ("+prefs.getInt("stat_"+d.id+"_hit",0)+"/"+att+")");
+            c.addView(t);
+            int width=bucketWidth(d.id);
+            StringBuilder b=new StringBuilder();
+            for(int i=0;i<60;i++) {
+                int ba=prefs.getInt("stat_"+d.id+"_b"+i+"_att",0);
+                if(ba==0)continue;
+                if(b.length()>0)b.append("\n");
+                b.append(i*width).append("–").append(i*width+width-1).append(" ft: ")
+                    .append(percent(prefs.getInt("stat_"+d.id+"_b"+i+"_hit",0),ba)).append("  (")
+                    .append(prefs.getInt("stat_"+d.id+"_b"+i+"_hit",0)).append("/").append(ba).append(")");
+            }
+            c.addView(smallText(b.toString()));
+            int first=prefs.getInt("train_"+d.id+"_first",0);
+            c.addView(smallText("Goals passed on the first try: "+first+(rounds>0?" of "+rounds+" rounds played":"")));
+        }
+        if(!any)c.addView(smallText("Play a drill and every attempt is scored here: make % by distance and overall for C1, C2, approach, midrange, fairway, distance and tee shots."));
+        content.addView(c,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
     private void showTraining() {
         content.removeAllViews();
         addTitle("Training","A goal counts when you hit at least 75% of the attempts in a row. Passing unlocks the next goal.");
         TextView scaleNote=smallText("Distance goals scale to you: reach "+playerReach()+" ft, based on your average distance or arm speed in Profile. Accuracy counts as much as distance.");
         scaleNote.setPadding(dp(4),0,dp(4),dp(12));
         content.addView(scaleNote);
+        addStatsCard();
         String lastCategory="";
         for(final Drill d:drills()) {
             if(!d.category.equals(lastCategory)) {
@@ -1422,11 +1481,11 @@ public class MainActivity extends Activity {
             }
             c.addView(smallText("Current streak: "+r.currentRun()+"   •   Best streak: "+r.bestRun()+" / "+needed));
             Button made=primaryButton(r.drill.hit);
-            made.setOnClickListener(v->{r.made[r.taken]=true;r.taken++;showDrillRound(r);});
+            made.setOnClickListener(v->{recordAttempt(r.drill,r.distances[r.taken],true);r.made[r.taken]=true;r.taken++;showDrillRound(r);});
             LinearLayout.LayoutParams mp=matchWrap(dp(56));mp.topMargin=dp(14);
             c.addView(made,mp);
             Button missed=secondaryButton(r.drill.miss);
-            missed.setOnClickListener(v->{r.made[r.taken]=false;r.taken++;showDrillRound(r);});
+            missed.setOnClickListener(v->{recordAttempt(r.drill,r.distances[r.taken],false);r.made[r.taken]=false;r.taken++;showDrillRound(r);});
             LinearLayout.LayoutParams xp=matchWrap(dp(52));xp.topMargin=dp(8);
             c.addView(missed,xp);
         } else {
@@ -1434,6 +1493,9 @@ public class MainActivity extends Activity {
             for(int i=0;i<r.taken;i++)if(r.made[i])makes++;
             TextView result=new TextView(this);
             result.setTextColor(INK);result.setTextSize(20);result.setTypeface(null,1);
+            String roundsKey="train_"+r.drill.id+"_L"+r.level+"_rounds";
+            if(prefs.getInt(roundsKey,0)==0&&passed)bump("train_"+r.drill.id+"_first");
+            bump(roundsKey);bump("train_"+r.drill.id+"_rounds");
             if(passed) {
                 result.setText("Goal complete!");
                 if(r.level>=drillsCompleted(r.drill))
@@ -1445,6 +1507,12 @@ public class MainActivity extends Activity {
             }
             c.addView(result);
             c.addView(smallText("Longest streak "+r.bestRun()+" (needed "+needed+"). "+makes+" of "+r.taken+" "+r.drill.noun+" hit."));
+            final boolean hasNext=passed&&r.level+1<r.drill.levels.length;
+            if(passed&&!hasNext)c.addView(smallText("That was the last goal in this drill. Nice work!"));
+            Button again=primaryButton(hasNext?"Start next goal  ›":passed?"Repeat this goal":"Try this goal again");
+            again.setOnClickListener(v->startDrillRound(r.drill,hasNext?r.level+1:r.level));
+            LinearLayout.LayoutParams ap=matchWrap(dp(56));ap.topMargin=dp(14);
+            c.addView(again,ap);
         }
         content.addView(c,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
         if(!r.drill.tips.isEmpty()) {
@@ -1804,6 +1872,140 @@ public class MainActivity extends Activity {
 
     private ArrayList<CatalogDisc> catalog() {
         ArrayList<CatalogDisc> c=new ArrayList<>();
+        addCatalog(c,"Prodigy","400,500,500 Spectrum,750,400 Spectrum,400 Glimmer,400G,300,350G,Air Spectrum,Flight Foam",
+            "A1|Green|4|2|0|5",
+            "A2|Green|4|2|0|4",
+            "A3|Green|4|3|0|3",
+            "A4|Green|4|3|-1|3",
+            "A5|Green|4|3|0|2",
+            "Archive|Green|5|5|0|2",
+            "D Model OS|Orange|13|5|0|4",
+            "D Model S|Orange|13|6|0|2",
+            "D Model US|Orange|13|6|-3|1",
+            "D1|Orange|12|5|0|4",
+            "D1 Max|Orange|13|5|-1|3",
+            "D2|Orange|12|5|0|3",
+            "D2 Max|Orange|13|5|-1|2",
+            "D2 Pro|Orange|13|5|-1|3",
+            "D2 Signature (Falcor)|Orange|13|6|-1|2.5",
+            "D3|Orange|12|5|-1|3",
+            "D3 Max|Orange|13|5|-2|2",
+            "D4|Orange|12|5|-2|2",
+            "D4 Max|Orange|13|5|-3|2",
+            "D6|Orange|12|6|-3|2",
+            "Distortion|Green|4|3|0|3",
+            "F Model OS|Blue|10|5|2|4",
+            "F Model S|Blue|10|5|1|3",
+            "F Model US|Blue|10|5|-2|1",
+            "F1|Blue|8|4|-1|3",
+            "F2|Blue|8|4|-1|2",
+            "F3|Blue|8|5|-2|2",
+            "F5|Blue|8|6|-2|1",
+            "F7|Blue|8|6|-3|1",
+            "F9|Blue|8|6|-4|0.5",
+            "FX-2|Blue|9|4|0|3",
+            "FX-3|Blue|9|5|-1|2",
+            "FX-4|Blue|9|5|-2|2",
+            "Feedback|Blue|9|5|-1|3",
+            "H1|Blue|10|4|0|3",
+            "H2|Blue|10|4|-1|3",
+            "H3|Blue|10|5|-1|1",
+            "H4|Blue|10|5|-2|1",
+            "H5|Blue|10|5|-3|1",
+            "H7|Blue|10|5|-4|1",
+            "M Model S|Green|6|4|0|3",
+            "M Model US|Green|4|5|-1|1",
+            "M1|Green|5|4|0|3",
+            "M2|Green|5|4|0|2",
+            "M3|Green|5|4|0|1",
+            "M4|Green|5|5|-1|1",
+            "M5|Green|5|5|-3|1",
+            "MX-1|Green|5|3|0|4",
+            "MX-2|Green|5|4|0|3",
+            "MX-3|Green|5|4|0|1",
+            "NERF Driver|Blue|9|4|-2|2",
+            "NERF Midrange|Green|4|5|-2|1",
+            "NERF Putter|White|2|2|0|1",
+            "NERF Ultimate|White|1|2|-3|0.5",
+            "P Model OS|White|3|4|0|3",
+            "P Model S|White|3|5|0|2",
+            "P Model US|White|3|5|-1|1",
+            "PA1|White|3|3|0|2.5",
+            "PA2|White|3|3|0|2",
+            "PA3|White|3|3|0|1",
+            "PA4|White|3|3|-1|1",
+            "PA5|White|3|4|-2|0.5",
+            "PX-3|White|3|3|0|2",
+            "Pivot|White|3|4|0|0.5",
+            "Reverb|Orange|13|5|0|3.5",
+            "Rook|White|3|5|-1|1",
+            "Shadowfax|Blue|9|5|-1|2.5",
+            "Stryder|Green|6|4|0|3",
+            "Waco|Green|5|5|0|1",
+            "X2|Orange|12|5|0|2",
+            "X3|Orange|12|6|-1|2",
+            "X4|Orange|12|6|-2|2",
+            "X5|Orange|12|6|-3|2",
+            "h6|Orange|11|5|-3|1");
+        addCatalog(c,"Lone Star Disc","Alpha,Bravo,Charlie,Victor,Delta,Glow",
+            "Armadillo|White|1|2|0|1",
+            "Artemis|Green|4|4|0|3",
+            "BB6|Green|4|5|-2|1",
+            "Bash|White|2|3|0|2",
+            "Bayonet|Orange|13|5|-2|2",
+            "Bearkat|Green|5|5|-2|1",
+            "Benny|White|3|4|0|2",
+            "Bluebonnet|White|2|3|0|1",
+            "Bowie|Orange|13|5|-1|3",
+            "Brazos|Blue|7|5|0|3",
+            "Bull Snake|White|3|2|0|4",
+            "Cactus|Blue|10|5|-2|2",
+            "Chuck|Green|5|5|-2|1",
+            "Chupacabra|Blue|9|3|0|4",
+            "Copperhead|White|3|4|0|2",
+            "Crockett|Orange|13|5|-1|3",
+            "Curl|Orange|11|5|-1|2",
+            "Desperado|Blue|9|5|-2|1",
+            "Dos X|Blue|8|4|-1|2",
+            "Frio|Blue|7|5|-1|1",
+            "Growler|Orange|12|6|-3|2",
+            "Guadalupe|Blue|7|6|-2|2",
+            "Harpoon|Green|4|3|0|2",
+            "Harrier|Orange|12|6|-3|2",
+            "Horny Toad|Green|4|3|0|3",
+            "Houston|Green|5|5|0|2",
+            "Jack Rabbit|White|3|3|0|3",
+            "Lariat|Blue|9|5|-1|1",
+            "Lone Wolf|Green|5|5|-3|1",
+            "Mad Cat|Blue|9|5|0|2",
+            "Middy|Green|5|5|0|3",
+            "Mockingbird|Blue|7|5|-2|1",
+            "Nimitz|Orange|11|5|-1|3",
+            "Penny Putter (Premium)|White|3|4|0|2",
+            "Penny Putter (Victor)|White|3|5|-1|1",
+            "Prickly Pear|White|3|3|-1|1",
+            "Rig|Green|6|6|-2|2",
+            "Rio Grande|Blue|7|5|-2|1",
+            "Seguin|Orange|13|5|0|3",
+            "Spur|Blue|9|4|0|3",
+            "Tex|Green|6|5|-3|1",
+            "Texas Ranger|Green|5|5|-1|1",
+            "The Dome|Blue|8|6|-3|1",
+            "Tombstone|Orange|13|4|0|4",
+            "Trinity|Blue|7|5|0|2",
+            "Tumbleweed|Blue|10|6|-4|1",
+            "Walker|Green|5|3|0|4",
+            "Warbird|Orange|12|6|-1|3",
+            "Wrangler|Blue|9|5|-1|2",
+            "Yellow Rose|White|2|4|0|1");
+        addCatalog(c,"Hooligan","Primo,Primo Glow,Vision,Flux,Hard,Medium,Soft",
+            "Yeet|Orange|12|5|-1|3",
+            "Vibe|Orange|11|5|-2|2",
+            "Thread|Blue|9|5|-1|1",
+            "Flip|Green|5|6|-4|1",
+            "Rope|Green|5|5|0|1",
+            "Cash|White|3|3|0|2",
+            "Dime|White|2|4|0|1");
         c.add(new CatalogDisc("Innova","Destroyer","Star,Champion,GStar","Orange",12,5,-1,3));
         c.add(new CatalogDisc("Innova","Leopard","DX,Champion,Star","Blue",6,5,-2,1));
         c.add(new CatalogDisc("Innova","Roadrunner","DX,Champion,Star","Yellow",9,5,-4,1));
@@ -2059,16 +2261,62 @@ public class MainActivity extends Activity {
             "Sycamore|Green|7|5|-1|2","Magnolia|Pink|3|3|0|1",
             "Manzanita|Blue|9|5|-2|1","Ponderosa|Brown|5|4|0|2");
 
+        loadAssetCatalog(c);
         ArrayList<CatalogDisc> unique=new ArrayList<>();
         HashSet<String> seen=new HashSet<>();
         for(CatalogDisc disc:c) {
-            String key=(disc.brand+"|"+disc.name).toLowerCase(java.util.Locale.ROOT);
+            String key=catalogKey(disc.brand,disc.name);
             if(seen.add(key)) {
                 disc.plastics=catalogPlastics(disc.brand,disc.name,disc.plastics);
                 unique.add(disc);
             }
         }
+        java.util.Collections.sort(unique,(a,b)->{
+            int byBrand=a.brand.compareToIgnoreCase(b.brand);
+            return byBrand!=0?byBrand:naturalCompare(a.name,b.name);
+        });
         return unique;
+    }
+
+    private String catalogKey(String brand,String name) {
+        String b=brand.toLowerCase(java.util.Locale.ROOT).replaceAll("disc golf|discs|disc|athletics|[^a-z0-9]","");
+        return b+"|"+name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]","");
+    }
+
+    // Broad offline library of discs from every listed brand, past and present. Curated entries above take priority.
+    private void loadAssetCatalog(ArrayList<CatalogDisc> catalog) {
+        try(java.io.BufferedReader reader=new java.io.BufferedReader(
+            new java.io.InputStreamReader(getAssets().open("discs.txt"),"UTF-8"))) {
+            String line;
+            while((line=reader.readLine())!=null) {
+                String[] p=line.split("\\|");
+                if(p.length!=7)continue;
+                try {
+                    catalog.add(new CatalogDisc(p[0],p[1],"",p[6],Double.parseDouble(p[2]),
+                        Double.parseDouble(p[3]),Double.parseDouble(p[4]),Double.parseDouble(p[5])));
+                } catch(NumberFormatException ignored) {}
+            }
+        } catch(java.io.IOException ignored) {}
+    }
+
+    // Alphabetical, with digits compared as numbers so MD3 comes before MD10.
+    private int naturalCompare(String a,String b) {
+        int i=0,j=0;
+        while(i<a.length()&&j<b.length()) {
+            char x=a.charAt(i),y=b.charAt(j);
+            if(Character.isDigit(x)&&Character.isDigit(y)) {
+                int si=i,sj=j;
+                while(i<a.length()&&Character.isDigit(a.charAt(i)))i++;
+                while(j<b.length()&&Character.isDigit(b.charAt(j)))j++;
+                int cmp=new java.math.BigInteger(a.substring(si,i)).compareTo(new java.math.BigInteger(b.substring(sj,j)));
+                if(cmp!=0)return cmp;
+            } else {
+                int cmp=Character.compare(Character.toLowerCase(x),Character.toLowerCase(y));
+                if(cmp!=0)return cmp;
+                i++;j++;
+            }
+        }
+        return (a.length()-i)-(b.length()-j);
     }
 
     private void addCatalog(ArrayList<CatalogDisc> catalog,String brand,String plastics,String... entries) {
@@ -2090,9 +2338,6 @@ public class MainActivity extends Activity {
         addTitle("Bag & discs",bags.size()+" bag"+(bags.size()==1?"":"s")+" • "+discs.size()+" disc"+(discs.size()==1?"":"s"));
         addSectionHeading("My bags");
         addBagsSection();
-        Button add=primaryButton("+  Add a disc");
-        add.setOnClickListener(v->showAddDiscDialog());
-        content.addView(add,matchWrap(dp(52)));
         Button toggleAll=secondaryButton("All discs ("+discs.size()+")  "+(allDiscsOpen?"▴":"▾"));
         toggleAll.setOnClickListener(v->{allDiscsOpen=!allDiscsOpen;showCollection();});
         LinearLayout.LayoutParams allParams=matchWrap(dp(52));
@@ -2123,7 +2368,14 @@ public class MainActivity extends Activity {
     private void addBagsSection() {
         Button create=primaryButton("+  Create a bag");
         create.setOnClickListener(v->showAddBagDialog());
-        content.addView(create,matchWrap(dp(52)));
+        Button addDisc=primaryButton("+  Add a disc");
+        addDisc.setOnClickListener(v->showAddDiscDialog());
+        LinearLayout topButtons=new LinearLayout(this);
+        topButtons.addView(create,new LinearLayout.LayoutParams(0,dp(52),1));
+        LinearLayout.LayoutParams addParams=new LinearLayout.LayoutParams(0,dp(52),1);
+        addParams.leftMargin=dp(8);
+        topButtons.addView(addDisc,addParams);
+        content.addView(topButtons,matchWrap(dp(52)));
         if (bags.isEmpty()) {
             addEmptyCard("No bags yet","Create a bag, then choose which of your discs belong in it.");
             return;
@@ -2262,6 +2514,7 @@ public class MainActivity extends Activity {
         catalogSearch.setOnQueryTextListener(new SearchView.OnQueryTextListener(){
             public boolean onQueryTextSubmit(String query){return true;}
             public boolean onQueryTextChange(String query){
+                catalogList.setVisibility(View.VISIBLE);
                 visibleCatalog.clear();
                 String q=query.trim().toLowerCase();
                 if(q.isEmpty())visibleCatalog.addAll(catalog);
@@ -2325,6 +2578,22 @@ public class MainActivity extends Activity {
             if(plasticSpinner.getSelectedItem()!=null)
                 plastic.setText(plasticSpinner.getSelectedItem().toString());
         });
+        final java.util.function.Consumer<Boolean> setLibraryOpen=open->{
+            catalogList.setVisibility(open?View.VISIBLE:View.GONE);
+        };
+        catalogSearch.setOnQueryTextFocusChangeListener((v,hasFocus)->{
+            if(hasFocus)setLibraryOpen.accept(true);
+        });
+        name.setOnTouchListener((v,e)->{
+            if(e.getAction()==MotionEvent.ACTION_DOWN&&catalogList.getVisibility()!=View.VISIBLE)
+                setLibraryOpen.accept(true);
+            return false;
+        });
+        name.setOnClickListener(v->{
+            if(catalogList.getVisibility()!=View.VISIBLE) {
+                setLibraryOpen.accept(true);
+            }
+        });
         catalogList.setOnItemClickListener((parent,view,pos,id)->{
             CatalogDisc match=visibleCatalog.get(pos);
             loadingCatalog[0]=true;
@@ -2358,6 +2627,7 @@ public class MainActivity extends Activity {
                 plastic.setText(plasticOptions.getItem(0));
             loadingCatalog[0]=false;
             catalogSearch.setQuery("",false);
+            setLibraryOpen.accept(false);
             toast(match.brand+" "+match.name+" loaded.");
         });
 
@@ -2846,11 +3116,11 @@ public class MainActivity extends Activity {
         TextView detail=smallText(d.plastic+"  •  "+d.color+"  •  "+formatWeight(d.weight)+" g");
         detail.setPadding(0,dp(4),0,dp(2));
         info.addView(detail);
-        TextView stabilityText=smallText(d.stabilityLabel()+" in this plastic");
+        TextView stabilityText=smallText(d.stabilityShort()+" = "+d.stabilityLabel()+" in this plastic");
         stabilityText.setPadding(0,0,0,dp(5));
         info.addView(stabilityText);
         TextView nums=new TextView(this);
-        nums.setText(d.flightNumbers());nums.setTextColor(primaryText);nums.setTextSize(16);nums.setTypeface(null,1);
+        nums.setText(d.flightNumbers()+"   "+d.stabilityShort());nums.setTextColor(primaryText);nums.setTextSize(16);nums.setTypeface(null,1);
         info.addView(nums);
         row.addView(info,new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1));
         FlightThumbnail thumbnail=new FlightThumbnail(this,d);

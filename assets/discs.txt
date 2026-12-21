@@ -1,0 +1,1204 @@
+Lightning|#1 Driver|6|4|-2|2|Green
+Lightning|#1 Flyer|8|5|-2|2|Blue
+Lightning|#1 Helix|8|4|-1|3|Blue
+Lightning|#1 Hookshot|6|4|0|3|Green
+Lightning|#1 Hyzer|7|3|0|4|Blue
+Daredevil Discs|(Great Horned) Owl|2|3|0|1|White
+Discmania|<- Tilt|9|1|1|6|Blue
+Prodigy|A1|4|2|0|5|Green
+Prodigy|A2|4|2|0|4|Green
+Prodigy|A3|4|3|0|3|Green
+Prodigy|A4|4|3|-1|3|Green
+Prodigy|A5|4|3|0|2|Green
+Discraft|APX|2|2|-1|1|White
+Storm|Abyss|8|4|0|3|Blue
+Wild Discs|Addax|5|5|0|2|Green
+Wild Discs|Addax Reborn|5|5|0|1|Green
+Westside|Adder|13|5|0|4|Orange
+Innova|Aero|3|6|0|0|White
+Legacy|Aftermath|13|5|-2|3|Orange
+DGA|Aftershock|5|4|0|2|Green
+Dynamic Discs|Agent|2|3|0|1|White
+EV-7|Agera|2|5|-2|1|White
+Westside|Ahti|9|3|0|4|Blue
+Gateway|Air Strike|9|5|-1|2|Blue
+Daredevil Discs|Albatross|14|6|-2|3|Orange
+Innova|Alien|4|2|0|1|Green
+Dino Discs|Allosaurus|12|5|-3|1|Orange
+Infinite Discs|Alpaca|3|3|0|1|White
+Divergent|Alpas|3|3|-2|2|White
+Mint Discs|Alpha|8|4|0|2|Blue
+Thought Space Athletics|Alter|3|3|0|1|White
+Kastaplast|Alva|11|6|-2|2|Orange
+Latitude 64|Amber|11|6|-3|2|Orange
+Gateway|Amphibian|10|6|-4|2|Blue
+Prodiscus|Amulet|5|4|1|3|Green
+Discraft|Anax|10|6|0|3|Blue
+Latitude 64|Anchor|5|4|0|3|Green
+Wild Discs|Angler|4|3|0|3|Green
+Innova|Animal|2|1|0|1|White
+Thought Space Athletics|Animus|11|5|0|2|Orange
+Infinite Discs|Anubis|5|5|0|0|Green
+Westside|Anvil|4|2|0|4|Green
+Gateway|Apache (OOP)|9|4|-1|2|Blue
+Gateway|Apache (retooled)|10|6|0|2|Blue
+Innova|Ape|13|5|0|4|Orange
+Gateway|Apex|12|6|-1|2|Orange
+Climo Disc Golf|Apogee|12|5|-2|1|Orange
+Millennium|Aquarius|8|5|-3|2|Blue
+Innova|Arachnid|5|6|-1|1|Green
+Vibram|Arch|8|5|0|2|Blue
+Innova|Archangel|8|6|-4|1|Blue
+Discraft|Archer|5|4|-4|1|Green
+Prodigy|Archive|5|5|0|2|Green
+Innova|Archon|11|5|-2|2|Orange
+Doomsday Discs|Area 51|4|3|0|2.5|Green
+Discraft|Ares|12|6|-1|2|Orange
+Millennium|Aries|11|6|-4|2|Orange
+Lone Star Disc|Armadillo|1|2|0|1|White
+Elevation Disc Golf|Arowana|3|3|-1|2|White
+Sacred Discs|Arrowhead|4|3|0|1|Green
+Lone Star Disc|Artemis|4|4|0|3|Green
+Infinite Discs|Artifact|2|3|-1|0|White
+Streamline|Ascend|6|5|-3|0.5|Green
+Gateway|Assassin|9|6|-1.5|1|Blue
+Millennium|Astra|11|5|-1|2|Orange
+Millennium|Astra-X|11|5|0|4|Orange
+Discmania|Astronaut|12|6|-4|1|Orange
+Discraft|Athena|7|5|0|2|Blue
+Innova|Atlas|5|4|0|1|Green
+MVP|Atom|3|3|-0.5|0|White
+Gateway|Aura|12|6|-2|1|Orange
+Millennium|Aurora/QMS|4|5|0|0|Green
+Streamline|Autopilot|2|3|0|1.5|White
+DGA|Avalanche|9|3|0|4|Blue
+Innova|Avatar|5|4|0|2|Green
+Discraft|Avenger|10|5|0|3|Blue
+Discraft|Avenger SS|10|5|-3|1|Blue
+Innova|Aviar Classic|2|3|0|0|White
+Innova|Aviar Driver|2|3|0|2|White
+Innova|Aviar P&A|2|3|0|1|White
+Innova|Aviar3|3|2|0|2|White
+Innova|AviarX3|3|2|0|3|White
+Viking Discs|Axe|4|3|0|1|Green
+Infinite Discs|Aztec|10|5|-1|2|Blue
+Lone Star Disc|BB6|4|5|-2|1|Green
+Legacy|Badger|6|3|0|4|Green
+Yikun|Bai Ze|7|6|-0.5|1|Blue
+Axiom|Balance|5|5|0|2|Green
+Latitude 64|Ballista|14|5|-1|3|Orange
+Latitude 64|Ballista Pro|14|4|0|3|Orange
+Legacy|Bandit|9|5|-2|1|Blue
+Discraft|Banger GT|2|3|0|1|White
+Innova|Banshee|7|3|0|3|Blue
+DGA|Banzai|8|4|0|3|Blue
+Above Ground Level|Baobab|4|0|1|3|Green
+Viking Discs|Barbarian|7|5|0|2|Blue
+Westside|Bard|5|4|0|3|Green
+Lone Star Disc|Bash|2|3|0|2|White
+Lone Star Disc|Bayonet|13|5|-2|2|Orange
+Westside|Bear|8|6|-0.5|2.5|Blue
+Lone Star Disc|Bearkat|5|5|-2|1|Green
+Innova|Beast|10|5|-2|2|Blue
+Daredevil Discs|Beaver|2|3|-1|1|White
+Above Ground Level|Beech|5|2|0|3|Green
+Latitude 64|Beetle|1|7|-1|0|White
+Climo Disc Golf|Belleair|5|4|0|2|Green
+Lone Star Disc|Benny|3|4|0|2|White
+Kastaplast|Berg|1|1|0|2|White
+Kastaplast|Berg X|1|1|1|2|White
+Bernoulli Disc Golf|Bernoulli Putter|2|5|0|1|White
+Clash Discs|Berry|5|5|-1|1|Green
+Viking Discs|Berserker|10|5|-3|2|Blue
+Yikun|Bi|9|5|-1|2|Blue
+Daredevil Discs|Big Horn|2|3|0|1|White
+Daredevil Discs|BigFoot|13|6|-2|2|Orange
+Elevation Disc Golf|Binx, Newcomer|8|5|0|1|Blue
+Elevation Disc Golf|Binx, ecoFlex|8|6|-3|1|Blue
+Innova|Birdie|1|2|0|0|White
+Gateway|Black Zombie Chainsaw|3|5|0|1|White
+Doomsday Discs|Blackout|8|5|-2|1|Blue
+Gateway|Blade|9|5|0|3|Blue
+DGA|Blast|4|2|0|4|Green
+Gateway|Blaze|7|4|0|3|Blue
+Doomsday Discs|Bleak|2|4|-1|1|White
+DGA|Blowfly|2|2|0|2|White
+Lone Star Disc|Bluebonnet|2|3|0|1|White
+Westside|Boatman|11|5|0|2|Orange
+Mint Discs|Bobcat|5|4|0|2.5|Green
+Løft Discs|Bohrium|14|6|-1|3|Orange
+Axiom|Bokeh|7|6|0|1|Blue
+Doomsday Discs|Bologna|4|3|0|2.5|Green
+Latitude 64|Bolt|13|6|-2|3|Orange
+Streamline|Boost|9.5|4|0|2.5|Blue
+Innova|Boss|13|5|-1|3|Orange
+Dynamic Discs|Bounty|4|5|-1.5|0.5|Green
+Lone Star Disc|Bowie|13|5|-1|3|Orange
+Dino Discs|Brachiosaurus|5|5|-4.5|1|Green
+Latitude 64|Brave|7|6|-1|2|Blue
+Lone Star Disc|Brazos|7|5|0|3|Blue
+DGA|Breaker|3|3|0|3|White
+Dynamic Discs|Breakout|8|5|-1|1.5|Blue
+Daredevil Discs|Buffalo|9|4|-1|5|Blue
+Lone Star Disc|Bull Snake|3|2|0|4|White
+Mint Discs|Bullet|2|4|0|1|White
+Innova|Bullfrog|3|1|0|1|White
+Clash Discs|Butter|2|3|0|1|White
+Discraft|Buzzz|5|4|-1|1|Green
+Discraft|Buzzz GT|5|5|0|1|Green
+Discraft|Buzzz OS|5|4|0|3|Green
+Discraft|Buzzz SS|5|4|-2|1|Green
+Discmania|CD (OOP)|10|5|-1|2|Blue
+Discmania|CD1|9|5|-1|2|Blue
+Discmania|CD3 (OOP)|11|5|-1|2|Orange
+Stokely Discs|CHING Juju|2|4|-1|0|White
+Lone Star Disc|Cactus|10|5|-2|2|Blue
+Innova|Caiman|5.5|2|0|4|Green
+Clash Discs|Candy|3|3|-1|1|White
+Legacy|Cannon|14|5|-3|3|Orange
+Trash Panda|Canyon|4|3|0|2|Green
+Dynamic Discs|Captain|13|5|-2|2|Orange
+Discraft|Captain's Caliber|4|4|0|2|Green
+Discraft|Captain's Raptor|9|3|1|4|Blue
+Discraft|Captain's Thrasher|12|5|0|2|Orange
+Elevation Disc Golf|Capybara|5|5|-2|1|Green
+Doomsday Discs|Cardiac Arrest|2|2|-3|1|White
+Stokely Discs|Cardinal|5|4|0|2.5|Green
+Daredevil Discs|Caribou|4|5|-3|1|Green
+Doomsday Discs|Cataclysm|11|5|-1|2|Orange
+MVP|Catalyst|13|5.5|-2|2|Orange
+Westside|Catapult|14|5|-0.5|3|Orange
+Infinite Discs|Cavalier|5|5|0|2|Green
+Dynamic Discs|Cavalry|9|6|-2.5|1|Blue
+Above Ground Level|Cedar|11|5|0|3|Orange
+Infinite Discs|Centurion|7|5|-1|1.5|Blue
+Discraft|Challenger|2|3|0|2|White
+Discraft|Challenger OS|2|3|0|3|White
+Discraft|Challenger SS|2|3|-1|2|White
+Climo Disc Golf|Champ|2|3|0|0|White
+Innova|Charger|13|5|-1|2|Orange
+Infinite Discs|Chariot|5|5|0|1|Green
+Gateway|Charm|3|3|0|0|White
+Innova|Cheetah|6|4|-2|2|Green
+Doomsday Discs|Chemtrail|7|6|-2|1|Blue
+Clash Discs|Cherry|5|5|-2|1|Green
+Finish Line Discs|Chicane|4|3|0|3|Green
+Gateway|Chief|3|3|0|1|White
+Gateway|Chief OS|3|3|0|2|White
+Gateway|Chisel|2|3|0|1|White
+Lone Star Disc|Chuck|5|5|-2|1|Green
+Lone Star Disc|Chupacabra|9|3|0|4|Blue
+Discraft|Cicada|7|6|-1|1|Blue
+Discraft|Cigarra|7|6|-1|2|Blue
+Clash Discs|Cinnamon|9|5|-1.5|2|Blue
+Innova|Classic Roc|3|3|0|2|White
+Yikun|Claws|1|3|0|1|White
+Latitude 64|Claymore|5|5|-1|1|Green
+Climo Disc Golf|Cliff|2|3|0|1|White
+Discmania|Cloudbreaker|12|5|-1|3|Orange
+Legacy|Clozer|2|3|0|2|White
+Legacy|Clutch|2|3|0|1|White
+Thought Space Athletics|Coalesce|9|5|0|3|Blue
+Climo Disc Golf|Coast|6|6|-1|1|Green
+Innova|Cobra|4|5|-2|2|Green
+Infinite Discs|Cohort|3.5|4|0|1|White
+Innova|Colossus|14|5|-1|3|Orange
+Innova|Colt|3|4|-1|1|White
+Discraft|Comet|4|5|-2|1|Green
+Latitude 64|Compass|5|5|0|1|Green
+Innova|Condor|3|4|0|2|White
+Infinite Discs|Conqueror|12|4|0|4|Orange
+Thought Space Athletics|Construct|10|6|-1|2|Blue
+Dynamic Discs|Contender|9|6|-1|1|Blue
+MVP|Control|10|5|-0.5|2|Blue
+Dynamic Discs|Convict|9|4|-0.5|3|Blue
+Clash Discs|Cookie|7|5|0|2|Blue
+Lone Star Disc|Copperhead|3|4|0|2|White
+Latitude 64|Core|6|5|-0.5|1|Green
+Innova|Corvette|14|6|-1|2|Orange
+Viking Discs|Cosmos|7|5|-2|1|Blue
+Innova|Coyote|4|5|0|1|Green
+Vibram|Crag|4|3|0|3.5|Green
+Discraft|Crank|13|5|-2|2|Orange
+Discraft|Crank SS|13|5|-3|2|Orange
+Axiom|Crave|6.5|5|-1|1|Green
+Crosslap|Credo|3|2|0|3|White
+Dynamic Discs|Criminal|10|3|1|4|Blue
+Doomsday Discs|Crisis|4|2|0|4|Green
+Innova|Cro|5|3|0|2|Green
+Innova|Croc|5.5|2|0|5|Green
+Lone Star Disc|Crockett|13|5|-1|3|Orange
+Yikun|Crossbow|4|1.5|0.5|4|Green
+Westside|Crown|3|4|0|1|White
+Discraft|Crush|11|5|0|4|Orange
+Thought Space Athletics|Crux|5|4|0|2|Green
+Dynamic Discs|Culprit|4|2|0|3.5|Green
+Latitude 64|Culverin|9|5|-0.5|3|Blue
+Lone Star Disc|Curl|11|5|-1|2|Orange
+Latitude 64|Cutlass|13|5|0|3.5|Orange
+Doomsday Discs|Cyber Putter|3|3|0|2|White
+Discraft|Cyclone|7|4|-1|2|Blue
+MVP|Cypher|7|5|-3|1|Blue
+Infinite Discs|Czar|11|5|-1|3|Orange
+Prodigy|D Model OS|13|5|0|4|Orange
+Prodigy|D Model S|13|6|0|2|Orange
+Prodigy|D Model US|13|6|-3|1|Orange
+Prodigy|D1|12|5|0|4|Orange
+Prodigy|D1 Max|13|5|-1|3|Orange
+Prodigy|D2|12|5|0|3|Orange
+Prodigy|D2 Max|13|5|-1|2|Orange
+Prodigy|D2 Pro|13|5|-1|3|Orange
+Prodigy|D2 Signature (Falcor)|13|6|-1|2.5|Orange
+Prodigy|D3|12|5|-1|3|Orange
+Prodigy|D3 Max|13|5|-2|2|Orange
+Prodigy|D4|12|5|-2|2|Orange
+Prodigy|D4 Max|13|5|-3|2|Orange
+Prodigy|D6|12|6|-3|2|Orange
+Discmania|DD|11|6|-3|2|Orange
+Disctroyer|DD-13 Starling|13|5|-2|2|Orange
+Discmania|DD1|11|5|-1|2|Orange
+Discmania|DD2|12|5|-1|2|Orange
+Discmania|DD2 (OOP)|13|5|-2|2|Orange
+Discmania|DD3|12|5|-1|3|Orange
+Discmania|DDx (OOP)|12|6|-1|2|Orange
+Yikun|Da'E|13|5|0|3|Orange
+Innova|Daedalus|13|6|-3|2|Orange
+Latitude 64|Dagger|2|5|0|1|White
+Innova|Dart|3|4|0|0|White
+Finish Line Discs|Daytona|12|4|0|3|Orange
+Dynamic Discs|Defender|13|5|0|3|Orange
+MVP|Deflector|5|3.5|0|4|Green
+Axiom|Defy|11|5|-1|3|Orange
+Axiom|Delirium|14.5|5|-0.5|3|Orange
+Gateway|Demon|6|3|0|4|Green
+Doomsday Discs|Depth Charge|2|2|0|1|White
+Dynamic Discs|Deputy|3|4|-1.5|0|White
+Doomsday Discs|Desolation|5|5|0|2|Green
+Doomsday Discs|Despair|5|4|-1|1|Green
+Lone Star Disc|Desperado|9|5|-2|1|Blue
+Westside|Destiny|14|6|-2|3|Orange
+Innova|Destroyer|12|5|-1|3|Orange
+MVP|Detour|5|5|-2|1|Green
+Gateway|Devil Hawk|3|3|0|4|White
+Gateway|Diablo|9|5|0|2|Blue
+Latitude 64|Diamond|8|6|-3|1|Blue
+Mint Discs|Diamondback|9|5|-2|2|Blue
+MVP|Dimension|14.5|5|0|3|Orange
+Dino Discs|Diplodocus|5|5|0|-2|Green
+Prodigy|Distortion|4|3|0|3|Green
+Innova|Dominator (OOP)|13|5|-1|2|Orange
+Lone Star Disc|Dos X|8|4|-1|2|Blue
+Above Ground Level|Douglas Fir|4|3|-2|1|Green
+Millennium|Draco|9|3|0|4|Blue
+Innova|Dragon|8|5|-2|2|Blue
+AquaFlight|Dragonfly|5|4|-3|1|Green
+Doomsday Discs|Dread|2|4|0|1|White
+Jester Disc Golf|Dream Weaver|7|5|-1|1.5|Blue
+Streamline|Drift|7|5|-2|1|Blue
+Discraft|Drive|11|5|-1|2|Orange
+Discraft|Drone|5|3|1|4|Green
+Discmania|Drop|4|3|0|3|Green
+Trash Panda|Dune|5|5|-1|0|Green
+Infinite Discs|Dynasty|9|5|-1|2|Blue
+Doomsday Discs|Dystopia|10|5|-2|2|Blue
+Dynamic Discs|EMAC Judge|2|4|0|1|White
+Innova|Eagle|7|4|-1|3|Blue
+Streamline|Echo|5|5|-1.5|1|Green
+Bernoulli Disc Golf|Einstein|5|4|-1|1|Green
+Gateway|Element|5|5|-1|1|Green
+Above Ground Level|Elm|9|4|0|3|Blue
+Infinite Discs|Emperor|12|5|-1|2.5|Orange
+Prodiscus|Empire|13|5|0|4|Orange
+Legacy|Enemy|9|3|0|4|Blue
+MVP|Energy|13|4|0|4|Orange
+Dynamic Discs|Enforcer|12|4|0.5|4|Orange
+Streamline|Engine|13|5|-0.5|2|Orange
+Discmania|Enigma|12|5|-1|2|Orange
+MVP|Entropy|4|3|0|3|Green
+Axiom|Envy|3|3|0|2|White
+Finish Line Discs|Era|10|5|-1|1.5|Blue
+Dynamic Discs|Escape|9|5|-1|2|Blue
+Discmania|Essence|8|6|-2|1|Blue
+Gateway|Ether|12|6|-1|2|Orange
+EV-7|Ethos|5|4|0|2|Green
+Dynamic Discs|Evader|7|4|0|2.5|Blue
+Dynamic Discs|Evidence|5|5|-1|0|Green
+Axiom|Excite|14.5|5.5|-2|2|Orange
+Infinite Discs|Exodus|7|5|-0.5|2|Blue
+Thought Space Athletics|Expanse|11|5|-2|2|Orange
+Latitude 64|Explorer|7|5|0|2|Blue
+Prodigy|F Model OS|10|5|2|4|Blue
+Prodigy|F Model S|10|5|1|3|Blue
+Prodigy|F Model US|10|5|-2|1|Blue
+Prodigy|F1|8|4|-1|3|Blue
+Prodigy|F2|8|4|-1|2|Blue
+Prodigy|F3|8|5|-2|2|Blue
+Prodigy|F5|8|6|-2|1|Blue
+Prodigy|F7|8|6|-3|1|Blue
+Prodigy|F9|8|6|-4|0.5|Blue
+Discmania|FD|7|6|0|1|Blue
+Disctroyer|FD-8 Stork|8|5|0|1|Blue
+Discmania|FD1|7|4|0|2|Blue
+Discmania|FD2 (OOP)|7|4|0|2|Blue
+Discmania|FD3|9|4|0|3|Blue
+Innova|FL|9|3|0|2|Blue
+Prodigy|FX-2|9|4|0|3|Blue
+Prodigy|FX-3|9|5|-1|2|Blue
+Prodigy|FX-4|9|5|-2|2|Blue
+Innova|Fairway Disc|7|6|-1|1|Blue
+Latitude 64|Faith|2|3|0|1|White
+Millennium|Falcon|13|5|-2|2|Orange
+Kastaplast|Falk|9|6|-2|1|Blue
+Doomsday Discs|Famine|12|5|-2|1|Orange
+Prodiscus|Fasti|12|4|-3|4|Orange
+Prodigy|Feedback|9|5|-1|3|Blue
+Dynamic Discs|Felon|9|3|0.5|4|Blue
+Viking Discs|Fenrir|10|4|0|3|Blue
+Discraft|Fierce|3|4|-2|0|White
+Legacy|Fighter|10|3|0|5|Blue
+Stokely Discs|Finch|3|3|0|1.5|White
+Latitude 64|Fire|5|3|0|3|Green
+Axiom|Fireball|9|3.5|0|3.5|Blue
+Innova|Firebird|9|3|0|4|Blue
+Innova|Firefly|2|3|0|1|White
+Innova|Firestorm|14|4|-1|3|Orange
+Streamline|Flare|9|4|0|3.5|Blue
+Discraft|Flash|10|5|-2|3|Blue
+Doomsday Discs|Flat Earth|5|5|-1|1|Green
+Discraft|Flick|12|3|1|5|Orange
+Hooligan|Flip|5|6|-4|1|Green
+Prodiscus|Flipperi|9|3|-3|0|Blue
+Latitude 64|Flow|11|6|-0.5|2|Orange
+Discraft|Focus|2|2|-1|2|White
+Discraft|Force|12|5|0|3|Orange
+Westside|Fortress|10|4|0|3|Blue
+Discraft|Fossil|3|1|0|3|White
+Discmania|Founder|5|6|-4|1|Green
+Innova|Fox|5|6|-2|1|Green
+Mint Discs|Freetail|10|5|-4|1|Blue
+Yikun|Frey Ja|3|3|0|1|White
+Lone Star Disc|Frio|7|5|-1|1|Blue
+Yikun|Fu|7|5|0|2|Blue
+Yikun|Fu Xi|12|6|-1|2|Orange
+Clash Discs|Fudge|2|3|0|2|White
+Dynamic Discs|Fugitive|5|5|-0.5|1.5|Green
+Dynamic Discs|Fugitive (Supreme)|5|3|0|4|Green
+Discmania|Function|8|6|-4|1|Blue
+Latitude 64|Fury|9|6|-2|2|Blue
+Latitude 64|Fuse|5|6|-1|0|Green
+Gateway|G-One|12|6|-2|1|Orange
+Kastaplast|Gadd|5|5|0|2|Green
+Infinite Discs|Galleon|6|3|0|5|Green
+Westside|Gatekeeper|4|5|0|2|Green
+Innova|Gator|5|2|0|3|Green
+Innova|Gator3|5|2|0|3|Green
+Legacy|Gauge|5|5|0|1|Green
+Innova|Gazelle|6|4|0|2|Green
+Elevation Disc Golf|Gecko|9|4|0|3.5|Blue
+Dynamic Discs|General|12|4|0|4|Orange
+Discmania|Genius|7|5|-4|1|Blue
+Dynamic Discs|Getaway|9|5|-0.5|3|Blue
+Legacy|Ghost|4|5|0|3|Green
+Gateway|Ghoul|3|3|0|3|White
+Westside|Giant|13|4|0|3.5|Orange
+Westside|Giant Reborn|12|6|-0.5|2|Orange
+Clash Discs|Ginger|9|4|0|2|Blue
+Discmania|Glacier|5|5|0|2|Green
+Latitude 64|Gladiator|13|5|0|3.5|Orange
+Discraft|Glide|6|5|-3|2|Green
+MVP|Glitch|1|7|0|0|White
+Latitude 64|Glory|7|5|0|3|Blue
+Infinite Discs|Glyph|1|5|0|1|White
+Sacred Discs|Gnome|2|3|0|1|White
+Mint Discs|Goat|12|4|-1|3|Orange
+Mint Discs|Goat (Eternal)|12|4|0|4|Orange
+Innova|Gorgon|10|6|-2|1|Blue
+Innova|Gorgon (GStar)|10|6|-3|1|Blue
+Kastaplast|Gote|4|5|0|1|Green
+Yikun|Gou|8|5|-3.5|1|Blue
+Latitude 64|Grace|11|6|-1|2|Orange
+Mint Discs|Grackle|7|5|-1|2|Blue
+Daredevil Discs|Grizzly|4|4|0|2|Green
+Innova|Groove|13|6|-2|2|Orange
+Elevation Disc Golf|Groundhog|1|1|0|2|White
+Lone Star Disc|Growler|12|6|-3|2|Orange
+Kastaplast|Grym (OOP)|13|5|-2|2|Orange
+Kastaplast|Grym X (OOP)|12|5|-1|3|Orange
+Lone Star Disc|Guadalupe|7|6|-2|2|Blue
+Dynamic Discs|Guard|2|5|0|0.5|White
+Clash Discs|Guava|5|5|0|2|Green
+Yikun|Gui|2|3|0|2|White
+Kastaplast|Guld|13|5|-0.5|3|Orange
+DGA|Gumbputt|2|2|0|2|White
+Prodigy|H1 (V2)|10|4|0|3|Blue
+Prodigy|H2 (V2)|10|4|-1|3|Blue
+Prodigy|H3 (V2)|10|5|-1|1|Blue
+Prodigy|H4 (V2)|10|5|-2|1|Blue
+Prodigy|H5|10|5|-3|1|Blue
+Prodigy|H7|10|5|-4|1|Blue
+Discraft|Hades|12|6|-3|2|Orange
+Discraft|Hallux|10|5|0|3|Blue
+Latitude 64|Halo|13|5|-0.5|3|Orange
+Yikun|Hammer|2|2.5|0|3|White
+Westside|Harp|4|3|0|3|Green
+Lone Star Disc|Harpoon|4|3|0|2|Green
+Lone Star Disc|Harrier|12|6|-3|2|Orange
+Westside|Hatchet|9|6|-2|1|Blue
+Latitude 64|Havoc|13|5|-1|3|Orange
+Innova|Hawg|2|1|0|3.5|White
+Discraft|Hawk|4|3|-2|2|Green
+Innova|Hawkeye|7|5|-1|1|Blue
+Discraft|Heat|9|6|-3|1|Blue
+Dynamic Discs|Heist|12|5|-1.5|2|Orange
+Millennium|Helio Vela|7|4|-0.5|3|Blue
+Daredevil Discs|Hellbender|4|4|0|2|Green
+Daredevil Discs|Hellbender (Razorback)|4|3|0|3|Green
+DGA|Hellfire|10|3|0|5|Blue
+Axiom|Hex|5|5|-1|1|Green
+Latitude 64|Honor|9|5|0|2.5|Blue
+Latitude 64|Hope|2|3|0|1|White
+Discraft|Hornet|5|5|0|4|Green
+Lone Star Disc|Horny Toad|4|3|0|3|Green
+Mint Discs|Hot Wing|12|6|-2|2|Orange
+Yikun|Hou Yi|10|6|-1|2|Blue
+Gateway|Houdini|3|3|0|3|White
+Lone Star Disc|Houston|5|5|0|2|Green
+Yikun|Hu|9|5|-2|2|Blue
+Bernoulli Disc Golf|Hubble|13|6|-3|2|Orange
+RPM Discs|Huia|7|5|0|2|Blue
+Legacy|Hunter|2|3.5|0|0|White
+DGA|Hurricane|12|5|-1|3|Orange
+Gateway|Hybrid|7|5|0|3|Blue
+Innova|Hydra|3|3|0|2|White
+Løft Discs|Hydrogen|1|2|0|0|White
+Wild Discs|Hyena|9|5|-2|2|Blue
+DGA|Hypercane|13|4|0|4|Orange
+Innova|IT|7|6|-2|1|Blue
+Vibram|Ibex|5|4|-1|1|Green
+Doomsday Discs|Ice Age|7|4|0|3|Blue
+Kastaplast|Idog|7|5|-0.5|2|Blue
+Mint Discs|Idol|13|5|-1|3|Orange
+Gateway|Illusion|12|5|-0.5|2.5|Orange
+Kastaplast|Impa|11|6|-4|1|Orange
+Discraft|Impact|5|5|-2|2|Green
+MVP|Impulse|9|5|-3|1|Blue
+Infinite Discs|Inca|5|5|0|3|Green
+MVP|Inertia|9|5|-2|2|Blue
+Trash Panda|Inner Core|2|4|-0.5|0|White
+Axiom|Insanity|9|5|-2|1.5|Blue
+Discmania|Instinct|7|5|0|2|Blue
+Dynamic Discs|Intent|9|4|0.5|3|Blue
+Elevation Disc Golf|Interceptor|5|3|0|3|Green
+Finish Line Discs|Interval|12|5|-1|2|Orange
+Innova|Invader|3|2|0|1|White
+Innova|Invictus|10|4|0|3|Blue
+MVP|Ion|2.5|3|0|1.5|White
+Jester Disc Golf|Iris|3|4|-2|0|White
+Innova|JK Pro Aviar-X|2|3|0|2|White
+Millennium|JLS|7|5|-1|1|Blue
+Lone Star Disc|Jack Rabbit|3|3|0|3|White
+Mint Discs|Jackalope|8|5|-2|1|Blue
+Latitude 64|Jade|9|6|-2|1|Blue
+Kastaplast|Jarn|4.5|3|0|3|Green
+Innova|Jay|5|4|0|1|Green
+Streamline|Jet|11|5|-3|2|Orange
+Yikun|Jiao|6|5|-2|1.5|Green
+Bernoulli Disc Golf|Johnson|9|6|-3|1|Blue
+Prodiscus|Jokeri|3|3|1|2|White
+Prodiscus|JokeriX|3|3|1|2|White
+Gateway|Journey|11.5|6|-2|1|Orange
+Discraft|Joy|4|5|-1|1|Green
+Dynamic Discs|Judge|2|4|0|1|White
+Innova|Juggernaut|12|4|1|4|Orange
+Yikun|Jun|11|5|-1|2|Orange
+Above Ground Level|Juniper|5|6|-2|1|Green
+Dynamic Discs|Jury|2|4|0|2|White
+Dynamic Discs|Justice|5|1|0.5|4|Green
+Innova|KC Pro Aviar|2|3|0|2|White
+RPM Discs|Kahu|13|5|-1|2|Orange
+RPM Discs|Kahu OS|13|4|0|4|Orange
+RPM Discs|Kahu XG|13|5|-2.5|2|Orange
+EV-7|Kairos|12|5|-1|3|Orange
+Yikun|Kang|3|5|-2|0|White
+Innova|Katana|13|5|-3|3|Orange
+Kastaplast|Kaxe (Old - OOP)|6|4|0|3|Green
+Kastaplast|Kaxe (Retooled)|6|5|0|2|Green
+Kastaplast|Kaxe Z (OOP)|6|5|0|2|Green
+RPM Discs|Kea|4|3|0|3|Green
+Latitude 64|Keystone|2|5|-1|1|White
+Innova|Khan|3|2|0|2|White
+Infinite Discs|Khonsu|5|5|-3|0|Green
+Westside|King|14|5|-1.5|3|Orange
+RPM Discs|Kiwi|10|4|0|4|Blue
+Viking Discs|Knife|2|3|0|2|White
+Latitude 64|Knight|14|4|-1.5|3|Orange
+Above Ground Level|Koa|2|3|0|1|White
+Elevation Disc Golf|Koi|3|4|-2|0|White
+Infinite Discs|Kon Tiki|4|5|-3|0|Green
+RPM Discs|Kotare|12|5|0|3|Orange
+RPM Discs|Kotuku|5|5|0|2|Green
+Innova|Krait|11|5|-1|2|Orange
+Discraft|Kratos|3|3|0|3|White
+Kastaplast|Krut|12|4|0|4|Orange
+Yikun|Kui|5|5|0|2.5|Green
+Vibram|Lace|14|6|-1|1|Orange
+Doomsday Discs|Land Mine|2|2|0|2|White
+Lone Star Disc|Lariat|9|5|-1|1|Blue
+Stokely Discs|Lark|7|5|-1.5|1.5|Blue
+Prodiscus|Laseri|10|4|-1|1|Blue
+Mint Discs|Lasso|3|3|0|2|White
+Vibram|Launch|5|5|-1|2|Green
+Prodiscus|Legenda|13|4|-1|4|Orange
+Innova|Leopard|6|5|-2|1|Green
+Innova|Leopard3|7|5|-2|1|Blue
+Streamline|Lift|9|5|-2|1.5|Blue
+Yikun|Ling|2|3|-3|1|White
+Discmania|Link|2|3|0|1|White
+Innova|Lion|5|4|0|2|Green
+Mint Discs|Lobster|5|5|-3|1|Green
+Above Ground Level|Locust|9|4|-1|3|Blue
+Discmania|Logic|3|3|0|1|White
+Lone Star Disc|Lone Wolf|5|5|-3|1|Green
+Yikun|Long|10|5|-1|2|Blue
+Westside|Longbowman|9|4|0|3|Blue
+Mint Discs|Longhorn|11|4|-1|2.5|Orange
+Kastaplast|Lots|9|5|-1|2|Blue
+Clash Discs|Lotus|8|5|-1|2|Blue
+Jester Disc Golf|Love|2|3|0|1|White
+Yikun|Lu|14|5|-1|3|Orange
+Crosslap|Lucky|5|5|-2|1|Green
+Discraft|Luna|3|3|0|3|White
+Innova|Lynx|7|6|-2|1|Blue
+Prodigy|M Model S|6|4|0|3|Green
+Prodigy|M Model US|4|5|-1|1|Green
+Prodigy|M1|5|4|0|3|Green
+Prodigy|M2|5|4|0|2|Green
+Prodigy|M3|5|4|0|1|Green
+Prodigy|M4|5|5|-1|1|Green
+Prodigy|M5|5|5|-3|1|Green
+Discmania|MD|4|5|0|0|Green
+Discmania|MD1|5|6|0|0|Green
+Discmania|MD2 (OOP)|4|5|0|2|Green
+Discmania|MD3|5|5|0|1|Green
+Discmania|MD3X|5|5|0|2|Green
+Discmania|MD4|5|4|0|3|Green
+Discmania|MD5|5|3|0|4|Green
+Disctroyer|MR-5 Skylark|5|4|0|2|Green
+Prodigy|MX-1|5|3|0|4|Green
+Prodigy|MX-2|5|4|0|3|Green
+Prodigy|MX-3|5|4|0|1|Green
+Latitude 64|Mace|5|5|0|2|Green
+Discraft|Machete|11|4|0|4|Orange
+Thought Space Athletics|Machina|9|5|0|2|Blue
+Lone Star Disc|Mad Cat|9|5|0|2|Blue
+Above Ground Level|Madrone|3|3|0|1|White
+Discmania|Maestro|4|3|0|2|Green
+Gateway|Magic|2|3|-1|0|White
+Discmania|Magician|6|4|0|2|Green
+Discraft|Magnet|2|3|-1|1|White
+Above Ground Level|Magnolia|5|5|0|2|Green
+Westside|Maiden|3|4|0|1|White
+Discmania|Majesty|13|5|-2|2|Orange
+Innova|Mako|4|5|0|0|Green
+Innova|Mako3|5|5|0|0|Green
+Discraft|Malita|5|5|-1|1|Green
+Kastaplast|Malm|10|4|0|2.5|Blue
+Discraft|Malta|5|4|1|3|Green
+Innova|Mamba|11|6|-5|1|Orange
+Daredevil Discs|Mammoth|9|4|-1|5|Blue
+Thought Space Athletics|Mana|5|5|-2|1|Green
+Clash Discs|Mango|5|4|0|4|Green
+Innova|Manta|5|5|-2|1|Green
+Discraft|Mantis|8|4|-2|2|Blue
+Thought Space Athletics|Mantra|9|6|-2|1|Blue
+Above Ground Level|Manzanita|3|3|0|2|White
+Above Ground Level|Maple|4|2|0|2|Green
+Neptune Discs|Marlin|7|5|-4|1|Blue
+Millennium|Mars Rover|5|6|-4|1|Green
+Dynamic Discs|Marshal|3|4|0|1|White
+Birdie|Marvel|2|3|0|1|White
+MVP|Matrix|5|4|-1|2|Green
+Latitude 64|Maul|7|7|-2|1|Blue
+Dynamic Discs|Maverick|7|4|-1.5|2|Blue
+Innova|Max (OOP)|11|3|0|5|Orange
+Infinite Discs|Maya|11|5|-3|1|Orange
+Axiom|Mayhem|13|5|-1.5|2|Orange
+Thought Space Athletics|Mellow|1|5|0|1|White
+Discmania|Mentor|11|5|-2|2|Orange
+Latitude 64|Mercy|2|4|0|1|White
+Daredevil Discs|Merlin|14|5|-1|4|Orange
+Discmania|Mermaid|7|4|-1|2|Blue
+Discraft|Meteor|5|5|-3|1|Green
+Yikun|Meteor Hammer|2|3|0|0|White
+Discmania|Method|5|5|0|3|Green
+Innova|Mid-Disc3|5|5|0|2|Green
+Prodiscus|Midari|5|3|0|1|Green
+Lone Star Disc|Middy|5|5|0|3|Green
+Latitude 64|Mighty|7|5|-1|2|Blue
+Clash Discs|Millet|7|6|-3|1|Blue
+Clash Discs|Mint|4|3|0|3|Green
+Innova|Mirage|3|4|-3|0|White
+Latitude 64|Missilen (OOP)|14|3|0.5|4.5|Orange
+Millennium|Moab|6|4|1|5|Green
+EV-7|Mobius|2|4|-1|0|White
+Lone Star Disc|Mockingbird|7|5|-2|1|Blue
+Innova|Monarch|10|5|-4|1|Blue
+ABC Discs|Money Putter|2|3|0|2|White
+Legacy|Mongoose|9|5|-3|1|Blue
+Doomsday Discs|Monstrosity|7|5|-3|2|Blue
+Daredevil Discs|Moose|4|5|0|2|Green
+Gateway|Morningstar|5|4|0|1|Green
+Millennium|Mortar|5|2|0|3|Green
+MVP|Motion|9|3.5|0|4|Blue
+Dynamic Discs|Motive|8|6|-3|2|Blue
+Thought Space Athletics|Muse|3|3|0|2|White
+Latitude 64|Musket|10|5|-0.5|2|Blue
+Mint Discs|Mustang|5|5|0|2|Green
+Discmania|Mutant|5|3|0|4|Green
+Dynamic Discs|Mutiny|5|4|0|3|Green
+Innova|Mystere|11|6|-2|2|Orange
+Gateway|Mystic|5|5|-3|0|Green
+Infinite Discs|Myth|2|3|0|2|White
+Prodigy|NERF Driver|9|4|-2|2|Blue
+Prodigy|NERF Midrange|4|5|-2|1|Green
+Prodigy|NERF Putter|2|2|0|1|White
+Prodigy|NERF Ultimate|1|2|-3|0.5|White
+Neptune Discs|Nautilus|5|5|0|2|Green
+Yikun|Ne Zha|5|5|-2|0|Green
+Discraft|Nebula|5|4|-0.5|2|Green
+Legacy|Nemesis|10|6|-4|2|Blue
+Løft Discs|Neon|3|1|0|3|White
+Disctroyer|Nightjar|10|5|-0.5|2.5|Blue
+Elevation Disc Golf|Nimbus|5|5|0|1.5|Green
+Lone Star Disc|Nimitz|11|5|-1|3|Orange
+Gateway|Ninja|10|6|-1|2|Blue
+MVP|Nitro|13|4|-0.5|3|Orange
+MVP|Nomad|2|4|0|1|White
+Kastaplast|Nord|5|4|0|3|Green
+Westside|Northman|10|5|-1|2|Blue
+Vibram|Notch|7|3|0|4.5|Blue
+Discmania|Notion|2|3|-1|0|White
+Innova|Nova|2|3|0|0|White
+Thought Space Athletics|Nuance|7|5|-2|1|Blue
+Discraft|Nuke|13|5|-1|3|Orange
+Discraft|Nuke OS|13|4|0|4|Orange
+Discraft|Nuke SS|13|5|-3|3|Orange
+Vibram|O-Lace|13|5|-1|3|Orange
+Elevation Disc Golf|OG Binx|8|5|-1|1|Blue
+Vibram|Obex|5|4|0|3|Green
+Doomsday Discs|Oblivion|12|4|-1|3|Orange
+MVP|Octane|13|5|-1|2|Orange
+Viking Discs|Odin|12|5|-1|3|Orange
+Gateway|Odyssey|8|5|-2|1|Blue
+Daredevil Discs|Ogopogo|9|4|-2|5|Blue
+MVP|Ohm|2|5|0|1|White
+Millennium|Omega|2|3|0|0|White
+Millennium|Omega 4|2|3|0|1|White
+Millennium|Omega Big Bead|2|3|0|1|White
+Thought Space Athletics|Omen|9|4|0|4|Blue
+Vibram|Onyx|8|6|-3|1|Blue
+Crosslap|Openwater|12|4|-1.5|2|Orange
+Sacred Discs|Oracle|7|5|-2|2|Blue
+MVP|Orbital|11|5|-4.5|1|Orange
+Innova|Orc|10|4|-1|3|Blue
+Wild Discs|Orca|12|5|-1.5|2|Orange
+Discmania|Origin|5|5|-1|1|Green
+Prodiscus|Origo|3|4|0|1|White
+Millennium|Orion LF|9|5|-1|2|Blue
+Millennium|Orion LS|9|4|-1|1|Blue
+AquaFlight|Osprey (AquaFlight)|12|4|-1|2|Orange
+Climo Disc Golf|Osprey (Climo)|10|6|-3|1|Blue
+EV-7|Ouroboros|4|3|0|3|Green
+Trash Panda|Outer Core|2|4|0|1|White
+Legacy|Outlaw|12|5|-1|3|Orange
+Stokely Discs|Owl|4|3|0|3|Green
+Trash Panda|Ozone|8|6|-3|1|Blue
+Prodigy|P Model OS|3|4|0|3|White
+Prodigy|P Model S|3|5|0|2|White
+Prodigy|P Model US|3|5|-1|1|White
+Discmania|P1|2|3|0|0|White
+Discmania|P1X|2|3|0|0|White
+Discmania|P2|2|3|0|1|White
+Discmania|P2X|2|3|0|1|White
+Discmania|P3 (OOP)|3|2|0|3|White
+Discmania|P3X|3|2|0|3|White
+Discmania|P4|4|2|0|3|Green
+Disctroyer|PA-3 Sparrow|3|3|0|2|White
+Prodigy|PA1|3|3|0|2.5|White
+Prodigy|PA2|3|3|0|2|White
+Prodigy|PA3|3|3|0|1|White
+Prodigy|PA4|3|3|-1|1|White
+Prodigy|PA5|3|4|-2|0.5|White
+Discmania|PD|10|4|0|3|Blue
+Discmania|PD2|12|4|0|4|Orange
+Discmania|PD3 (OOP)|11|3|0|5|Orange
+Discmania|PDx (OOP)|11|4|0|3|Orange
+Prodigy|PX-3|3|3|0|2|White
+Finish Line Discs|Pace|2|4|0|1.5|White
+Axiom|Panic|13|4|-0.5|3|Orange
+Innova|Panther|5|4|-2|1|Green
+Streamline|Parachute|1|7|0|0.5|White
+Discmania|Paradigm|12|6|-1.5|2|Orange
+Axiom|Paradox|5|4|-4|0|Green
+Discraft|Passion|8|5|-1|1|Blue
+Thought Space Athletics|Pathfinder|5|5|0|1|Green
+Legacy|Patriot|7|5|-2|1|Blue
+Dynamic Discs|Patrol|5|5|-3|1|Green
+AquaFlight|Peace Frog|3|3|0|1|White
+Jester Disc Golf|Peace Train|5|4|-2|1|Green
+Clash Discs|Peach|4|5|-2|1|Green
+Latitude 64|Peak|3|3|0|1|White
+Latitude 64|Pearl|4|6|-4|0|Green
+Innova|Pegasus|7|4|-1|3|Blue
+RPM Discs|Pekapeka|9|6|-3|1|Blue
+AquaFlight|Pelican|6|5|-3|1|Green
+Lone Star Disc|Penny Putter (Premium)|3|4|0|2|White
+Lone Star Disc|Penny Putter (Victor)|3|5|-1|1|White
+EV-7|Penrose|2|4|0|2|White
+Clash Discs|Pepper|11|5|0|4|Orange
+Clash Discs|Peppermint|4|2|0|4|Green
+Stokely Discs|Peregrine|12|6|-2|2|Orange
+Thought Space Athletics|Persona|8|5|-3|1|Blue
+Doomsday Discs|Pestilence|13|5|-4|1|Orange
+Infinite Discs|Pharaoh|13|6|-1|2|Orange
+MVP|Phase|11|3.5|0|4|Orange
+Legacy|Phenom|8|5|-1|2|Blue
+EV-7|Phi|3|4|0|1|White
+Mint Discs|Phoenix|9|3|0|4|Blue
+MVP|Photon|11|5|-1|2.5|Orange
+Mint Discs|Pickle|2|3.5|0|1.5|White
+Innova|Pig|4|1|0|3|Green
+Streamline|Pilot|2|5|-1|1|White
+Westside|Pine|5|4|0|2|Green
+Latitude 64|Pioneer|9|3|0|4|Blue
+DGA|Pipeline|8|5|0|2|Blue
+Latitude 64|Pirate|5|6|-2|0|Green
+Axiom|Pitch|1|7|-0.5|0|White
+Prodigy|Pivot|3|4|0|0.5|White
+RPM Discs|Piwakawaka|4|5|0|0|Green
+Axiom|Pixel|2|4|0|0.5|White
+Mint Discs|Pizza|8|5|-1|2|Blue
+Doomsday Discs|Plague|12|5|-1|2.5|Orange
+Thought Space Athletics|Pneuma|2|3|0|0|White
+Daredevil Discs|Polar Bear|2|3|0|1|White
+Millennium|Polaris LF (OOP)|9|5|-2|2|Blue
+Millennium|Polaris LS|6|4|-1|1|Green
+Innova|Polecat|1|3|0|0|White
+Above Ground Level|Ponderosa|3|4|-2|0|White
+Clash Discs|Popcorn|3|3|0|1|White
+Innova|Power Disc (Phantom Sword)|10|4|0|3|Blue
+Innova|Power Disc2|12|4|0|4|Orange
+Thought Space Athletics|Praxis|3|3|0|1|White
+Stokely Discs|Precision|4.5|4|-1|1|Green
+Discraft|Predator|9|4|1|4|Blue
+Discmania|Premier Cloudbreaker|12|5|0|3|Orange
+Discmania|Premier Essence|8|7|-1|1|Blue
+Discmania|Premier FD|7|7|0|1|Blue
+Discmania|Premier MD3|5|6|0|2|Green
+Lone Star Disc|Prickly Pear|3|3|-1|1|White
+Westside|Prince|13|5|0|3|Orange
+Trash Panda|Procyon|11.5|5|-1|2|Orange
+Mint Discs|Profit|2|3|0|2|White
+Doomsday Discs|Propaganda|9|4|-1|2|Blue
+Gateway|Prophecy|5|5|0|2|Green
+EV-7|Protos|8|6|-3|1|Blue
+Legacy|Prowler|2|2|0|2|White
+Axiom|Proxy|3|3|-1|0.5|White
+Elevation Disc Golf|Psychic|12|5|-1|2|Orange
+Doomsday Discs|Psyop|9|4|-2|3|Blue
+Dino Discs|Pterodactyl|10|5|-3|1|Blue
+Discraft|Pulse|11|4|0|3|Orange
+Discraft|Punisher|12|5|0|3|Orange
+Latitude 64|Pure|3|3|-1|1|White
+Legacy|Pursuit|5|3|0|3|Green
+Discraft|Putt'r|2|2|-1|1|White
+Axiom|Pyro|5|4|0|2.5|Green
+Innova|Python|7|3|-1|2|Blue
+Yikun|Qi|13|6|-2|2|Orange
+DGA|Quake|5|3|0|3|Green
+Millennium|Quasar|13|5|0|3|Orange
+Westside|Queen|14|5|-3|2|Orange
+Infinite Discs|RA|5|4|0|2.5|Green
+Prodiscus|RESPECTi|7|2|1|2|Blue
+Innova|Racer|12|6|-1|2|Orange
+Storm|Radar|2|5|0|0.5|White
+Viking Discs|Ragnarok|11|5|-1|2|Orange
+Dynamic Discs|Raider|13|5|-0.5|3|Orange
+Discmania|Rainmaker|2|3|0|0.5|White
+Latitude 64|Raketen (OOP)|15|4|-2|3|Orange
+Finish Line Discs|Rally|8|5|-1|1|Blue
+Innova|Ram|6|4|1|4|Green
+Legacy|Rampage|14|5|-1|4|Orange
+Streamline|Range|2|1|-0.5|0.5|White
+Discraft|Raptor|9|4|0|3|Blue
+Kastaplast|Rask|14|3|0|4|Orange
+Innova|Rat|4|2|0|2|Green
+Discraft|Rattler|2|2|-2|1|White
+Infinite Discs|Raze|3|2|0|3|White
+Prodiscus|Razeri|12|4|0|4|Orange
+Birdie|Reach|12|5|-1|3|Orange
+MVP|Reactor|5|5|-0.5|1.5|Green
+Gateway|Realm|12|5|-1|3|Orange
+Discraft|Reaper|8|3|0|4|Blue
+Legacy|Rebel|2|3|0|3|White
+Legacy|Recluse|5|3|0|4|Green
+Legacy|Recon|13|5|0|3|Orange
+Above Ground Level|Redwood|12|5|-1|2|Orange
+DGA|Reef|2|2|-1|1|White
+Kastaplast|Reko|3|3|0|1|White
+Kastaplast|Reko X|3|3|0|2|White
+MVP|Relativity|14.5|5.5|-3|1.5|Orange
+MVP|Relay|6|5|-2|1|Green
+Dynamic Discs|Renegade|11|5|-1.5|2.5|Orange
+Thought Space Athletics|Requiem|12|5|-1|2|Orange
+MVP|Resistor|6.5|4|0|3.5|Green
+Prodigy|Reverb|13|5|0|3.5|Orange
+Innova|Rhyno|2|1|0|3|White
+Axiom|Rhythm|7|5|-2|1|Blue
+Vibram|Ridge|2|3|0|1|White
+DGA|Rift|5|4|-1|1.5|Green
+Lone Star Disc|Rig|6|6|-2|2|Green
+Discraft|Ringer|4|4|0|2|Green
+Discraft|Ringer GT|4|4|0|3|Green
+Lone Star Disc|Rio Grande|7|5|-2|1|Blue
+DGA|Riptide|9|4|0|3|Blue
+Birdie|Rise|5|4|0|2|Green
+Legacy|Rival|7|5|0|2|Blue
+Latitude 64|Rive|13|5|0|3.5|Orange
+Latitude 64|River|7|7|-1|1|Blue
+Latitude 64|River Pro (OOP)|6|5|0|2|Green
+Discraft|Roach|2|4|0|1|White
+Innova|Roadrunner|9|5|-4|1|Blue
+Stokely Discs|Robin|7|5|0|2|Blue
+Innova|Roc|4|4|0|3|Green
+Innova|Roc X3|5|4|0|3.5|Green
+Innova|Roc3|5|4|0|3|Green
+Discmania|Rockstar|8|5|-2|1|Blue
+Mint Discs|Rodeo|5|5|-1|3|Green
+DGA|Rogue|11|4|-1|1|Orange
+Innova|Rollo|5|6|-4|1|Green
+Infinite Discs|Roman|10|4|0|3|Blue
+Yikun|Rong|13|5|-3|1|Orange
+Prodigy|Rook|3|5|-1|1|White
+Discraft|Roost|2|5|0|2|White
+Doomsday Discs|Rot|2|4|0|1|White
+Latitude 64|Ruby|3|5|-3|1|White
+Infinite Discs|Ruin|3|3|0|3|White
+Viking Discs|Rune|2|4|0|0|White
+Streamline|Runway|5|4|0|3.5|Green
+RPM Discs|Ruru|3|3|0|1|White
+Daredevil Discs|Sabertooth|9|4|0|5|Blue
+Millennium|Sabot|11|4|0|5|Orange
+Gateway|Sabre|7|5|-1|1|Blue
+Clash Discs|Sage|12|6|-1|3|Orange
+DGA|Sail|11|5|-5|1|Orange
+Latitude 64|Saint|9|7|-1|2|Blue
+Latitude 64|Saint Pro|8|5|-0.5|2|Blue
+Mint Discs|Salamander|6|6|-2|1|Green
+Clash Discs|Salt|12|5|-1|3|Orange
+Westside|Sampo|10|4|-1|2|Blue
+Gateway|Samurai|12|5|-1.5|2|Orange
+Latitude 64|Sapphire|10|6|-2|1.5|Blue
+Daredevil Discs|Sasquatch|13|5|-5|1|Orange
+Innova|Savant|9|5|-1|2|Blue
+Latitude 64|Savior|4|4|0|3|Green
+Gateway|Scale|2|1|0|3|White
+Infinite Discs|Scarab|2|4|0|1|White
+Doomsday Discs|Scavenger|5|5|-2|1|Green
+Infinite Discs|Scepter|9|4|0|4|Blue
+Discraft|Scorch|11|6|-2|2|Orange
+Millennium|Scorpius|12|5|-1|3|Orange
+Elevation Disc Golf|Screech|4|2|0|4|Green
+Wild Discs|Sea Otter|2|3|0|2|White
+Finish Line Discs|Sector|5|4|0|1|Green
+Westside|Seer|7|5|-2|1|Blue
+Lone Star Disc|Seguin|13|5|0|3|Orange
+Discmania|Sensei|3|3|0|1|White
+Millennium|Sentinel|5|4|0|4|Green
+Above Ground Level|Sequoia|12|5|-1|3|Orange
+Dynamic Discs|Sergeant|11|4|0|2.5|Orange
+Gateway|Serpent|2|2|0|0|White
+MVP|Servo|6.5|5|-1|2|Green
+Prodigy|Shadowfax|9|5|-1|2.5|Blue
+Crosslap|Shadowplay|3|3|-2|0.5|White
+Gateway|Shaman|3|3|-1|1|White
+Innova|Shark|4|4|0|2|Green
+Innova|Shark3|5|4|0|2|Green
+Yikun|She Gong|13|5|-1.5|2|Orange
+Dynamic Discs|Sheriff|13|5|-1|2|Orange
+Westside|Shield|3|3|0|1|White
+Streamline|Shift|9|5|-3|1|Blue
+DGA|Shockwave|4|2|0|3|Green
+Discmania|Shogun|2|4|0|2|White
+Innova|Shryke|13|6|-2|2|Orange
+Yikun|Shu|4|5|-2|1|Green
+Innova|Sidewinder|9|5|-3|1|Blue
+MVP|Signal|6|5|-3|1|Green
+Løft Discs|Silicon|5|4|0|3|Green
+Latitude 64|Sinus|2|2|0|2|White
+Innova|Skeeter|5|5|-1|1|Green
+Climo Disc Golf|Skyway|11|5|-1|3|Orange
+Infinite Discs|Slab|12|3|0|4|Orange
+Prodiscus|Slaidi|11|3|0|3|Orange
+Dynamic Discs|Slammer|3|2|0|3|White
+Gateway|Slayer|13|5|-1|2|Orange
+Discraft|Sled|3|2|-1|2|White
+Westside|Sling|5|5|0|1|Green
+Dynamic Discs|Sockibomb Felon|9|4|0.5|4|Blue
+Dynamic Discs|Sockibomb Slammer|3|1|0.5|4|White
+Clash Discs|Soda|7|5|-2|2|Blue
+Discraft|Sol|4|5|-3|0|Green
+Vibram|Solace|13|4|0|4|Orange
+Doomsday Discs|Solar Death Ray|8|5|-1|1|Blue
+Vibram|Sole|2|3|0|2|White
+Millennium|Solstice|5|4|0|3|Green
+DGA|Sonar|3|4|0|2|White
+Innova|Sonic|1|2|-4|0|White
+Westside|Sorcerer|13|5|-0.5|3|Orange
+Latitude 64|Spark|7|4|-0.5|3|Blue
+Prodiscus|Sparta|3|3|0|0.5|White
+Gateway|Spear|9|6|-2|1|Blue
+Gateway|Speed Demon|12|5|-0.5|3|Orange
+Gateway|Spell|12|5|0|3|Orange
+Infinite Discs|Sphinx|9|6|-3|1|Blue
+Clash Discs|Spice|10|4|0|4|Blue
+MVP|Spin|2.5|4|-2|0|White
+Dino Discs|Spinosaurus|12|5|0|2|Orange
+Gateway|Spirit|12|4|0|4|Orange
+Neptune Discs|Splash|3|3|0|1|White
+Discmania|Splice|9|3|0|4|Blue
+Discmania|Spore|1|7|0|1|White
+Above Ground Level|Spruce|5|4|-1|2|Green
+Lone Star Disc|Spur|9|4|0|3|Blue
+DGA|Squall|6|4|-1|1|Green
+Neptune Discs|Squid|11|5|-1|2|Orange
+Infinite Discs|Squire|8|6|0|1|Blue
+Streamline|Stabilizer|3|3.5|0|3|White
+Westside|Stag|8|6|-1|2|Blue
+Kastaplast|Stal|9|4|0|3|Blue
+Discraft|Stalker|7|5|-1|2|Blue
+Innova|Starfire|10|4|0|3|Blue
+Innova|Starfire L|10|5|-1|2|Blue
+Prodiscus|Stari|4|4|-2|0|Green
+Sacred Discs|Starship|13|6|-1|2|Orange
+MVP|Stasis|2|1|0|2.5|White
+DGA|Steady|2|3|0|2|White
+DGA|Steady BL|2|3|0|2|White
+Dino Discs|Stegosaurus|4|5|-4|2|Green
+Kastaplast|Sten|1|1|0|2|White
+Kastaplast|Stig|6|5|-2|1|Green
+Latitude 64|Stiletto|13|3|0.5|5|Orange
+Discraft|Sting|7|5|-2|1|Blue
+Innova|Stingray|4|5|-3|1|Green
+Discraft|Stratus|5|4|-4|1|Green
+Climo Disc Golf|Streak|7|5|0|1|Blue
+Latitude 64|Striker|8|5|0|2|Blue
+Latitude 64|Strive|13|5|-1|3|Orange
+Prodigy|Stryder|6|4|0|3|Green
+Innova|Stud|3|3|0|2|White
+Infinite Discs|Sultan|12|5|-2|2|Orange
+Vibram|Summit|2|3|-1|0|White
+Legacy|Sumo|4|2|0|4|Green
+Finish Line Discs|Supra|5|5|0|1|Green
+Dynamic Discs|Supreme EMac Truth|5|5|0|3|Green
+Dynamic Discs|Supreme Trespass|12|5|-0.5|3|Orange
+DGA|Surf|3|4|-1|1|White
+Discraft|Surge|11|5|-1|3|Orange
+Discraft|Surge SS|11|5|-2|2|Orange
+Dynamic Discs|Suspect|4|3|0|3|Green
+Kastaplast|Svea|5|6|-1|0|Green
+Westside|Swan 1 Reborn|3|3|-2.5|0|White
+Westside|Swan 2|3|3|-1|0|White
+Discraft|Swarm|5|3|0|4|Green
+AquaFlight|Swift|7|5|-2|1|Blue
+Daredevil Discs|Swift Fox|7|5|-3|1|Blue
+Westside|Sword|12|5|-0.5|2|Orange
+Above Ground Level|Sycamore|7|5|0|1|Blue
+Thought Space Athletics|Synapse|12|5|-1.5|3|Orange
+Innova|Sync|3|3|0|1|White
+Discmania|TD|10|5|-2|1|Blue
+Discmania|TDx (OOP)|9|5|-3|1|Blue
+Innova|TL|7|5|-1|1|Blue
+Innova|TL3|8|4|-1|1|Blue
+Mint Discs|Taco|5|5|0|2|Green
+Discmania|Tactic|4|2|0|3|Green
+Discmania|Tailor|4|4|0|1|Green
+RPM Discs|Takapu|2|3|0|2|White
+Prodiscus|Talisman|9|4|0|2|Blue
+Discraft|Talon|8|3|1|3|Blue
+Millennium|Tank|2|1|0|2|White
+Axiom|Tantrum|14.5|5|-1.5|3|Orange
+RPM Discs|Tara iti|10|5|0|2|Blue
+Wild Discs|Tasmanian Devil V2|9|4|0|4|Blue
+Innova|TeeRex|11|4|0|4|Orange
+Innova|Teebird|7|5|0|2|Blue
+Innova|Teebird3|8|4|0|2|Blue
+Innova|Teedevil|12|5|-1|2|Orange
+MVP|Teleport|14.5|5|-1.5|2.5|Orange
+EV-7|Telos|2|4|0|1.5|White
+DGA|Tempest|13|5|-3|2|Orange
+Thought Space Athletics|Temple|4|3|0|3|Green
+Axiom|Tempo|4|4|0|2.5|Green
+Axiom|Tenacity|13|5|-2.5|2|Orange
+Discraft|Terminator|12|5|-1|3|Orange
+Innova|Tern|12|6|-3|2|Orange
+MVP|Terra|8|5|0|3|Blue
+MVP|Tesla|9|5|-1|2|Blue
+Lone Star Disc|Tex|6|5|-3|1|Green
+Lone Star Disc|Texas Ranger|5|5|-1|1|Green
+Storm|The Crater|3|2|0|3|White
+Lone Star Disc|The Dome|8|6|-3|1|Blue
+Storm|The Eye|6|5|-1|1|Green
+Dynamic Discs|Thief|8|5|-1.5|2|Blue
+Viking Discs|Thor|14|5|0|2|Orange
+Discraft|Thrasher|12|5|-3|2|Orange
+Hooligan|Thread|9|5|-1|1|Blue
+Axiom|Thrill|11|4|0|3.5|Orange
+Innova|Thunderbird|9|5|0|2|Blue
+Westside|Tide|12|6|-0.5|3|Orange
+Daredevil Discs|Timberwolf|8|5|-1|1|Blue
+Axiom|Time-Lapse|12|5|-1|3|Orange
+Axiom|Time-Lapse (Retooled)|12|5|-1|2|Orange
+Prodiscus|Titan|9|3|0|2|Blue
+Løft Discs|Titanium|7|5|-2|1|Blue
+Yikun|Tomahawk|5|6|0|0|Green
+Infinite Discs|Tomb|3|4|0|1|White
+Lone Star Disc|Tombstone|13|4|0|4|Orange
+Innova|Toro|4|2|1|3|Green
+Finish Line Discs|Torque|8|4|0|2.5|Blue
+DGA|Torrent|14|5|-1|2|Orange
+Streamline|Trace|11|5|-1|2|Orange
+MVP|Trail|10|5|-1|1|Blue
+Axiom|Trance|8|5|-2|1|Blue
+Dynamic Discs|Treason|10|5|-3|1|Blue
+DGA|Tremor|6|5|-4|1|Green
+Dynamic Discs|Trespass|12|5|-0.5|3|Orange
+Dino Discs|Triceratops|3|3|-3|1|White
+Latitude 64|Trident|6|4|-0.5|3|Green
+Lone Star Disc|Trinity|7|5|0|2|Blue
+Latitude 64|Trust|5|5|0|2|Green
+Dynamic Discs|Truth|5|5|-1|1|Green
+Dynamic Discs|Truth, EMAC|5|5|0|2|Green
+DGA|Tsunami|10|3|0|4|Blue
+Kastaplast|Tuff|3|4|0|2|White
+RPM Discs|Tui|3|4|-1|0|White
+Lone Star Disc|Tumbleweed|10|6|-4|1|Blue
+Streamline|Turbulence|7|2|0|3.5|Blue
+Westside|Tursas|5|5|-2|1|Green
+Yikun|Twin Swords|12|5|-1|2|Orange
+DGA|Typhoon|12|5|-2|2|Orange
+Dino Discs|Tyrannosaurus Rex|14|5|-3|2|Orange
+Mint Discs|UFO|2|3|0|1|White
+Elevation Disc Golf|Uktena|11|5|-2|2|Orange
+Vibram|UnLace|14|6|-5|1|Orange
+Discraft|Undertaker|9|5|-1|2|Blue
+DGA|Undertow|10|4|-1|1|Blue
+Westside|Underworld|7|6|-3|1|Blue
+Axiom|Uplink|5|5|-3|0.5|Green
+Vibram|VP|2|3|0|2|White
+Innova|VRoc|4|4|0|1|Green
+Innova|Valkyrie|9|4|-2|2|Blue
+Vibram|Valley|7|5|-1|1|Blue
+Legacy|Valor|5|5|0|2|Green
+Vibram|Vamp|7|5|-2|1|Blue
+Dynamic Discs|Vandal|9|5|-1.5|2|Blue
+Discmania|Vanguard|9|5|0|2|Blue
+Clash Discs|Vanilla|11|6|-2|1|Orange
+Axiom|Vanish|11|5|-3|2|Orange
+Kastaplast|Vass|12|5|-1.5|2|Orange
+Millennium|Vela|7|4|-1.5|2|Blue
+Westside|Vellamo|5|5.5|0|1.5|Green
+Legacy|Vengeance|10|6|0|2|Blue
+Discraft|Venom (Old Version - OOP)|10|4|0|4|Blue
+Discraft|Venom (Retooled)|13|5|0|3|Orange
+Dynamic Discs|Verdict|5|4|0|3.5|Green
+Thought Space Athletics|Vessel|4|3|0|3|Green
+Hooligan|Vibe|11|5|-2|2|Orange
+Yikun|View|7|6|-3.5|1|Blue
+Crosslap|Vigil|8|6|-2|2|Blue
+Innova|Viking|9|4|-1|2|Blue
+Innova|Viper|6|4|1|5|Green
+Axiom|Virus|9|5|-3.5|1|Blue
+MVP|Volt|8|5|-0.5|2|Blue
+Gateway|Voodoo|2|3|0|0|White
+DGA|Vortex|7|6|-2|1|Blue
+Thought Space Athletics|Votum|7|5|0|3|Blue
+Innova|Vulcan|13|5|-4|2|Orange
+Discraft|Vulture|10|5|0|2|Blue
+Prodigy|Waco|5|5|0|1|Green
+Innova|Wahoo|12|6|-2|2|Orange
+Lone Star Disc|Walker|5|3|0|4|Green
+Storm|Wall Cloud|5|5|0|3|Green
+Daredevil Discs|Walrus|4|5|0|3|Green
+Gateway|Wand|1|7|0|1|White
+Westside|War Horse|13|4|0|4|Orange
+Gateway|War Spear|3|3|0|2|White
+Dynamic Discs|Warant|5|5|-2|0|Green
+Lone Star Disc|Warbird|12|6|-1|3|Orange
+Dynamic Discs|Warden|2|4|0|0.5|White
+Gateway|Warlock|2|3|0|1|White
+Gateway|Warrior (Gateway)|5|4|0|3|Green
+Viking Discs|Warrior (Viking)|4|4|0|2|Green
+Westside|Warship|5|6|0|1|Green
+Discraft|Wasp|5|3|0|2|Green
+MVP|Watt|2|5|-0.5|0.5|White
+MVP|Wave|11|5|-2|2|Orange
+Birdie|Weapon|8|5|0|2.5|Blue
+Innova|Wedge|3.5|3|-3|1|White
+Yikun|Wei|10|5|-2.5|2|Blue
+Innova|Whale|2|3|0|1|White
+Innova|Whippet|6|3|1|5|Green
+Clash Discs|Wild Honey|12|5|-2|2|Orange
+Jester Disc Golf|Wild Thing|3|3|0|2.5|White
+Discraft|Wildcat|11|5|-2|3|Orange
+Yikun|Wings|3|3|0|2|White
+Gateway|Witch Doctor|3|4|0|2.5|White
+Dynamic Discs|Witness|8|6|-3|1|Blue
+Gateway|Wizard|2|3|0|2|White
+Innova|Wolf|4|3|-4|1|Green
+Daredevil Discs|Wolverine|9|5|-2|2|Blue
+Innova|Wombat3|5|6|-1|0|Green
+Daredevil Discs|Woodchuck|2|2|-1|0|White
+Westside|World|14|4|-0.5|3|Orange
+Innova|Wraith|11|5|-1|3|Orange
+Lone Star Disc|Wrangler|9|5|-1|2|Blue
+Axiom|Wrath|9|4.5|-0.5|2|Blue
+Stokely Discs|Wren|3|3.5|-0.5|1|White
+Divergent|Wyrm|9|2|0|5|Blue
+Prodigy|X2|12|5|0|2|Orange
+Prodigy|X3|12|6|-1|2|Orange
+Prodigy|X4|12|6|-2|2|Orange
+Prodigy|X5|12|6|-3|2|Orange
+Innova|XCaliber|12|5|0|4|Orange
+Innova|XD|3|4|-1|1|White
+Discraft|XL|7|4|-2|1|Blue
+Discraft|XS|8|5|0|3|Blue
+Latitude 64|XXX|7|3|0|4|Blue
+Løft Discs|Xenon|9|3|0|4|Blue
+Innova|Xero|2|3|0|0|White
+Yikun|Xing|2|4|0|1|White
+Discraft|Xpress|8|5|-3|1|Blue
+Discraft|Xtreme|6|3|1|4|Green
+Yikun|Yan|3|6|0|0|White
+EV-7|Yang|1|2|0|2|White
+Yikun|Yao|4|4|0|2|Green
+Hooligan|Yeet|12|5|-1|3|Orange
+Lone Star Disc|Yellow Rose|2|4|0|1|White
+Daredevil Discs|Yeti|13|6|-3|1|Orange
+Innova|Yeti Pro Aviar|2|3|0|1|White
+Yikun|Yi|3|3|0|0|White
+EV-7|Yin|1|4|0|1|White
+MVP|Zenith|11|5|-0.5|2|Orange
+Innova|Zephyr|2|3|0|0|White
+Discraft|Zeppelin|3|5|-1|0|White
+Discraft|Zeus|12|5|-1|3|Orange
+Yikun|Zheng|5|5|0|2|Green
+Millennium|Zodiac|10|6|-1|2|Blue
+Discraft|Zombee|6|4|-1|1|Green
+Discraft|Zone|4|3|0|3|Green
+Discraft|Zone GT (Banger Top)|4|3|0|3|Green
+Discraft|Zone OS|4|2|1|5|Green
+Discraft|Zone SS|4|4|-1|2|Green
+Discmania|dd4|13|5|0|3|Orange
+Prodigy|h6|11|5|-3|1|Orange
+Latitude 64|sweep|9|6|-0.05|2|Blue
