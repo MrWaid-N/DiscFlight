@@ -76,6 +76,7 @@ public class MainActivity extends Activity {
     private ArrayList<String> comparisonKeys = new ArrayList<>();
     private boolean compareAll = false;
     private boolean leftHanded = false;
+    private String focusDiscKey = null;
     private int primary;
     private int primaryText;
     private String appearance = "light";
@@ -98,6 +99,7 @@ public class MainActivity extends Activity {
         double speed;
         double glide;
         double turn, fade;
+        int stability;
         Disc(String brand, String name, String plastic, String color, double weight,
              double speed, double glide, double turn, double fade) {
             this.brand=brand; this.name=name; this.plastic=plastic; this.color=color;
@@ -105,7 +107,18 @@ public class MainActivity extends Activity {
         }
         String key() {
             return brand+"|"+name+"|"+plastic+"|"+color+"|"+weight+"|"+
-                formatFlightValue(speed)+"|"+formatFlightValue(glide)+"|"+turn+"|"+fade;
+                formatFlightValue(speed)+"|"+formatFlightValue(glide)+"|"+turn+"|"+fade+
+                (stability==0?"":"|s"+stability);
+        }
+        // Stability notch for this plastic: -1 understable, 0 as rated, +1 overstable.
+        // Very understable ratings are rarely seen in real flights: -5 turn typically flies like -3 with more fade.
+        double fieldTurn() { return turn>=-2.5?turn:-2.5+(turn+2.5)*.2; }
+        double fieldFade() { return fade+(turn<=-4?1:turn<=-3?.5:0); }
+        boolean ratingAdjusted() { return turn<=-3; }
+        double effectiveTurn() { return Math.max(-5,Math.min(1,fieldTurn()+stability)); }
+        double effectiveFade() { return Math.max(0,fieldFade()+stability*.5); }
+        String stabilityLabel() {
+            return stability<0?"Understable":stability>0?"Overstable":"Neutral";
         }
         String flightNumbers() {
             return formatFlightValue(speed)+" / "+formatFlightValue(glide)+" / "+
@@ -451,13 +464,13 @@ public class MainActivity extends Activity {
         header.addView(brandBlock,new LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WRAP_CONTENT,1));
         TextView appearanceControl=new TextView(this);
-        appearanceControl.setText(appearanceLabel()+"  ▾");
+        appearanceControl.setText("Profile & settings");
         appearanceControl.setTextColor(primaryText);
         appearanceControl.setTextSize(12);
         appearanceControl.setGravity(Gravity.CENTER);
         appearanceControl.setPadding(dp(12),dp(9),dp(12),dp(9));
         appearanceControl.setBackground(round(SOFT,dp(22)));
-        appearanceControl.setOnClickListener(v->chooseAppearance());
+        appearanceControl.setOnClickListener(v->showPage("profile"));
         header.addView(appearanceControl);
         root.addView(header);
 
@@ -480,23 +493,27 @@ public class MainActivity extends Activity {
     }
 
     private void showPage(String next) {
+        if ("bags".equals(next)) next="collection";
+        if (("training".equals(next)&&!featureOn("training"))||("feedback".equals(next)&&!featureOn("feedback")))
+            next="flight";
         page=next;
         trackEvent("screen_"+next);
         updateNavigation();
         if ("collection".equals(next)) showCollection();
-        else if ("bags".equals(next)) showBags();
         else if ("profile".equals(next)) showProfile();
         else if ("feedback".equals(next)) showDiagnostics();
+        else if ("training".equals(next)) showTraining();
         else showFlight();
     }
+
+    private boolean featureOn(String feature) { return prefs.getBoolean("feature_"+feature,true); }
 
     private void updateNavigation() {
         nav.removeAllViews();
         addNav("Flight", "flight");
-        addNav("My discs", "collection");
-        addNav("Bags", "bags");
-        addNav("Profile", "profile");
-        addNav("Feedback", "feedback");
+        if(featureOn("training"))addNav("Training", "training");
+        addNav("Bag", "collection");
+        if(featureOn("feedback"))addNav("Feedback", "feedback");
     }
 
     private void showProfile() {
@@ -504,7 +521,8 @@ public class MainActivity extends Activity {
         String player=prefs.getString("player_name","Player");
         double average=prefs.getFloat("player_average_feet",0);
         double best=prefs.getFloat("player_best_feet",0);
-        addTitle("Player profile","Your throwing stats, bag overview, and friends.");
+        addTitle("Player profile","Your settings, throwing stats, bag overview, and friends.");
+        addSettingsCard();
 
         LinearLayout stats=card();
         stats.addView(cardLabel("PLAYER"));
@@ -958,14 +976,6 @@ public class MainActivity extends Activity {
     private void showDiagnostics() {
         content.removeAllViews();
         addTitle("Feedback & diagnostics","Suggestions and device details help us diagnose issues.");
-        LinearLayout appearanceCard=card();
-        appearanceCard.addView(cardLabel("APPEARANCE"));
-        appearanceCard.addView(smallText("Current: "+appearanceLabel()+
-            ". Choose Light, Dark, or AMOLED black; your choice is saved on this device."));
-        Button appearanceButton=secondaryButton("Change appearance");
-        appearanceButton.setOnClickListener(v->chooseAppearance());
-        appearanceCard.addView(appearanceButton,matchWrap(dp(46)));
-        content.addView(appearanceCard,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
 
         LinearLayout privacy=card();
         TextView privacyText=smallText("Suggestions, crash details, and feature-use counts stay on this device. Nothing is uploaded automatically. When you choose to share, the report includes device model, Android version, screen details, app version, feature counts, your saved suggestion, and any crash stack trace. It excludes device identifiers and your disc or bag contents.");
@@ -1050,6 +1060,36 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams clearParams=matchWrap(dp(48));
         clearParams.topMargin=dp(8);
         content.addView(clear,clearParams);
+    }
+
+    private void addSettingsCard() {
+        LinearLayout settings=card();
+        settings.addView(cardLabel("SETTINGS"));
+        TextView mode=smallText("Appearance: "+appearanceLabel());
+        mode.setTextColor(INK);mode.setTextSize(15);
+        settings.addView(mode);
+        Button change=secondaryButton("Light / Dark / AMOLED black");
+        change.setOnClickListener(v->chooseAppearance());
+        LinearLayout.LayoutParams cp=matchWrap(dp(46));cp.topMargin=dp(6);cp.bottomMargin=dp(10);
+        settings.addView(change,cp);
+        TextView shown=smallText("Features to show");
+        shown.setTextColor(INK);shown.setTextSize(15);shown.setTypeface(null,1);
+        settings.addView(shown);
+        settings.addView(smallText("Turn off anything you don't use to keep the app uncluttered."));
+        String[][] features={{"training","Training drills tab"},{"compare","Compare flights button"},{"feedback","Feedback tab"}};
+        for(final String[] feature:features) {
+            final android.widget.Switch toggle=new android.widget.Switch(this);
+            toggle.setText(feature[1]);
+            toggle.setTextColor(INK);toggle.setTextSize(15);
+            toggle.setPadding(0,dp(10),0,dp(10));
+            toggle.setChecked(featureOn(feature[0]));
+            toggle.setOnCheckedChangeListener((b,checked)->{
+                prefs.edit().putBoolean("feature_"+feature[0],checked).apply();
+                updateNavigation();
+            });
+            settings.addView(toggle);
+        }
+        content.addView(settings,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     private String appearanceLabel() {
@@ -1173,6 +1213,251 @@ public class MainActivity extends Activity {
         return report.toString();
     }
 
+    private static class DrillLevel {
+        final int attempts,minFt,maxFt;
+        DrillLevel(int attempts,int minFt,int maxFt) {this.attempts=attempts;this.minFt=minFt;this.maxFt=maxFt;}
+        int needed() { return (int)Math.ceil(attempts*.75); }
+    }
+
+    private static class Drill {
+        final String id,category,name,description,noun,hit,miss;
+        boolean newDistanceEachAttempt,noDistance;
+        double reachFactor;
+        String[] lies;
+        String liesLabel="Lie: ";
+        String tips="";
+        DrillLevel[] levels;
+        Drill(String id,String category,String name,String description,String noun,String hit,String miss) {
+            this.id=id;this.category=category;this.name=name;this.description=description;
+            this.noun=noun;this.hit=hit;this.miss=miss;
+        }
+        Drill each() { newDistanceEachAttempt=true;return this; }
+        Drill scaled(double factor) { reachFactor=factor;return this; }
+        Drill noDistance() { noDistance=true;return this; }
+        Drill lies(String label,String... values) { liesLabel=label;lies=values;return this; }
+        Drill tips(String text) { tips=text;return this; }
+        Drill levels(DrillLevel... values) { levels=values;return this; }
+    }
+
+    private static class DrillRound {
+        Drill drill; int level; int[] distances; String[] lies; boolean[] made; int taken;
+        int bestRun() {
+            int best=0,run=0;
+            for(int i=0;i<taken;i++) { run=made[i]?run+1:0; best=Math.max(best,run); }
+            return best;
+        }
+        int currentRun() {
+            int run=0;
+            for(int i=0;i<taken;i++) run=made[i]?run+1:0;
+            return run;
+        }
+    }
+
+    // A player's driver reach: logged average distance, or an arm-speed estimate when none is saved.
+    private int playerReach() {
+        double average=prefs.getFloat("player_average_feet",0);
+        if(average>=100)return (int)Math.min(500,average);
+        return (int)Math.max(120,Math.min(450,prefs.getInt("player_arm_speed_mph",55)*4.5));
+    }
+
+    private int roundTo5(double value) { return (int)Math.round(value/5.0)*5; }
+
+    private int[] drillRange(Drill d,DrillLevel l) {
+        if(d.reachFactor<=0)return new int[]{l.minFt,l.maxFt};
+        double reach=playerReach()*d.reachFactor;
+        int low=Math.max(20,roundTo5(reach*l.minFt/100.0));
+        int high=Math.max(low,roundTo5(reach*l.maxFt/100.0));
+        return new int[]{low,high};
+    }
+
+    private Drill[] drills() {
+        String[] lies={"Behind a tree, need a turnover","Behind a tree, need a hyzer","Tight gap in the woods",
+            "Low ceiling, need a skip shot","Off the fairway in the rough","Downhill lie, basket below you",
+            "Uphill lie, basket above you","Off-balance lie","Forced roller line",
+            "Against an OB edge, no run-up"};
+        String[] warmups={"Wrist circles, slow and controlled","Forearm pronation and supination (palm up, palm down)",
+            "Wrist flexor stretch, arm straight","Reverse wrist curls with a light weight or band",
+            "Forehand shadow swings, no disc","Band pulls to your forehand power pocket","Fingertip pushups on a wall"};
+        String proAccuracy="Pro advice: commit to a line before power. Throw at 75-85% effort, pick a small spot instead of the whole fairway, and finish balanced. If you miss, fix the release angle first, not the effort.";
+        return new Drill[]{
+            new Drill("c1","Putting","C1 putting ladder","Random spot inside the circle (33 ft or less). Make a run of putts in a row.","putts","Made it","Missed")
+                .tips("Pro advice: aim at a spot behind the chains, keep your weight balanced, use the same routine every putt, and finish with your hand pointing at the target. Pros repeat their routine so a miss doesn't change the next putt.")
+                .levels(new DrillLevel(5,10,15),new DrillLevel(5,15,22),new DrillLevel(8,20,28),
+                    new DrillLevel(10,25,33),new DrillLevel(12,28,33)),
+            new Drill("c2","Putting","C2 putting ladder","Random spot from 33 to 66 ft. Make a run of putts in a row.","putts","Made it","Missed")
+                .tips("Pro advice: from C2, use a step putt or a jump putt to add power, aim for the top of the basket, and give the disc a small hyzer or flat line so it settles into the chains.")
+                .levels(new DrillLevel(5,33,40),new DrillLevel(6,40,50),new DrillLevel(8,50,60),new DrillLevel(10,55,66)),
+            new Drill("mix","Putting","Random circle gauntlet","A new random distance for every putt, from 10 to 66 ft.","putts","Made it","Missed").each()
+                .tips("Pro advice: change your stance and power for the distance each time, and take one deep breath so each putt is its own shot.")
+                .levels(new DrillLevel(5,10,33),new DrillLevel(6,10,45),new DrillLevel(8,10,55),new DrillLevel(10,10,66)),
+            new Drill("approach","Approach","Approach to the circle","Throw a putter or midrange and land inside the circle (33 ft or less from the basket). Distances scale to your average distance and arm speed.","approaches","In the circle","Missed the circle").each().scaled(1.0)
+                .tips("Pro advice: pick the landing spot, not the basket, and leave yourself a stress-free putt (under 20 ft, uphill when possible). A slower, controlled throw beats a hard one you can't repeat.")
+                .levels(new DrillLevel(5,30,40),new DrillLevel(6,35,55),new DrillLevel(8,45,70),new DrillLevel(10,55,80)),
+            new Drill("scramble","Scramble","Scramble saves","A random bad lie and distance each time. Get the up-and-down: land inside the circle and make the putt to save par. Distances scale to your distance.","scrambles","Saved it","Bogey").each().scaled(1.0)
+                .lies("Lie: ",lies)
+                .tips("Pro advice: take the safe shot back to the fairway when the risky line is below 50%. Choose the lie and the shot, then commit. Playing it safe and making the putt beats going for the hero throw.")
+                .levels(new DrillLevel(5,15,40),new DrillLevel(6,20,55),new DrillLevel(8,30,70),new DrillLevel(10,40,85)),
+            new Drill("mid","Distance control","Midrange accuracy","Throw a midrange to a target distance and land inside a 30 ft wide fairway within about 8% of the distance. Distances scale to you.","throws","Hit the target","Missed").scaled(.65)
+                .tips(proAccuracy)
+                .levels(new DrillLevel(5,55,70),new DrillLevel(5,65,80),new DrillLevel(8,75,90),new DrillLevel(10,85,100)),
+            new Drill("fairway","Distance control","Fairway driver control","Throw a fairway driver to a target distance, accurately, inside a 40 ft wide fairway. Example: throw 225 ft 5 times. Distances scale to you.","throws","Hit the target","Missed").scaled(.85)
+                .tips(proAccuracy)
+                .levels(new DrillLevel(5,55,70),new DrillLevel(6,65,80),new DrillLevel(8,75,90),new DrillLevel(10,85,100)),
+            new Drill("distance","Distance control","Distance driver control","Throw a distance driver to a target distance and finish inside a 60 ft wide fairway. Distances scale to you.","throws","Hit the target","Missed").scaled(1.0)
+                .tips(proAccuracy+" More distance comes from clean timing and hip rotation, not from squeezing the disc harder.")
+                .levels(new DrillLevel(5,55,70),new DrillLevel(6,65,80),new DrillLevel(8,75,90),new DrillLevel(10,85,100)),
+            new Drill("flipup","Throw types","Hyzer flip-ups","Throw an understable disc on a slight hyzer so it flips up to flat and lands flat on the line, not on edge. Distances scale to you.","throws","Flipped up & landed flat","Fell over / burned in").scaled(.8)
+                .tips("Pro advice: start with 10-15 degrees of hyzer and enough speed to flip the disc. If it never flips, throw harder or use a more understable disc. Too much hyzer makes it fade without flipping.")
+                .levels(new DrillLevel(5,55,70),new DrillLevel(6,65,80),new DrillLevel(8,75,90),new DrillLevel(10,85,100)),
+            new Drill("flex","Throw types","Anhyzer flex shots","Throw an overstable disc on anhyzer so it turns over, then flexes back to flat and fades. Finish inside the fairway with the S-curve. Distances scale to you.","throws","Flexed & finished in fairway","Turned over / missed").scaled(.9)
+                .tips("Pro advice: use a stable or overstable disc, release with 10-20 degrees of anhyzer and good speed. The disc should turn right, hold, then fade back left (reverse for lefties). Too much anhyzer makes it roll.")
+                .levels(new DrillLevel(5,55,70),new DrillLevel(6,65,80),new DrillLevel(8,75,90),new DrillLevel(10,85,100)),
+            new Drill("spike","Throw types","Spike hyzers","Throw a hard hyzer that drops steeply and stops near the target, so it doesn't skip far. Hit a spot within about 15 ft. Distances scale to you.","throws","Spiked within 15 ft","Skipped long or short").scaled(.6)
+                .tips("Pro advice: use an overstable disc, release with about 45 degrees of hyzer and a bit of nose-up, and aim above the landing spot. Slow, loose arm gives a softer landing.")
+                .levels(new DrillLevel(5,55,70),new DrillLevel(6,65,80),new DrillLevel(8,75,90),new DrillLevel(10,85,100)),
+            new Drill("forehand","Forehand","Forehand accuracy","Throw a forehand (sidearm) to a target distance and land inside a 30 ft wide fairway. Distances scale to you.","throws","Hit the target","Missed").scaled(.75)
+                .tips("Pro advice: point your elbow at the target, keep your wrist firm, and snap through with your index and middle finger. Use a smooth flick, not an arm-only throw. Most forehand misses come from the wrist breaking early.")
+                .levels(new DrillLevel(5,50,65),new DrillLevel(6,60,75),new DrillLevel(8,70,85),new DrillLevel(10,80,100)),
+            new Drill("forearm","Forehand","Forearm warm-up reps","Warm up your forearm and wrist before forehand throws. Each attempt is one slow, clean rep. Do a few before every round.","reps","Clean rep","Sloppy rep").noDistance()
+                .lies("Exercise: ",warmups)
+                .tips("Pro advice: warm up your forearm, wrist and elbow gently for 5 minutes before forehand throws. Stop if you feel sharp pain. Soreness on the outside of the elbow is a common forehand overuse problem, so build volume slowly.")
+                .levels(new DrillLevel(8,0,0),new DrillLevel(10,0,0),new DrillLevel(12,0,0),new DrillLevel(15,0,0))
+        };
+    }
+
+    private int drillsCompleted(Drill d) { return prefs.getInt("train_"+d.id+"_done",0); }
+
+    private void showTraining() {
+        content.removeAllViews();
+        addTitle("Training","A goal counts when you hit at least 75% of the attempts in a row. Passing unlocks the next goal.");
+        TextView scaleNote=smallText("Distance goals scale to you: reach "+playerReach()+" ft, based on your average distance or arm speed in Profile. Accuracy counts as much as distance.");
+        scaleNote.setPadding(dp(4),0,dp(4),dp(12));
+        content.addView(scaleNote);
+        String lastCategory="";
+        for(final Drill d:drills()) {
+            if(!d.category.equals(lastCategory)) {
+                lastCategory=d.category;
+                TextView heading=new TextView(this);
+                heading.setText(d.category);
+                heading.setTextColor(primaryText);heading.setTextSize(17);heading.setTypeface(null,1);
+                heading.setPadding(dp(4),dp(8),0,dp(8));
+                content.addView(heading);
+            }
+            LinearLayout c=card();
+            c.addView(cardLabel(d.name.toUpperCase()));
+            c.addView(smallText(d.description));
+            if(!d.tips.isEmpty()) {
+                TextView tipText=smallText(d.tips);
+                tipText.setPadding(0,dp(8),0,0);
+                tipText.setTextColor(primaryText);
+                c.addView(tipText);
+            }
+            int done=drillsCompleted(d);
+            for(int i=0;i<d.levels.length;i++) {
+                final int level=i;
+                DrillLevel l=d.levels[i];
+                TextView row=new TextView(this);
+                row.setTextColor(INK);row.setTextSize(15);
+                row.setPadding(0,dp(12),0,dp(2));
+                int[] range=drillRange(d,l);
+                String where=d.noDistance?"slow and clean":(d.newDistanceEachAttempt?"random ":"")+range[0]+"–"+range[1]+" ft";
+                row.setText("Goal "+(i+1)+": "+l.attempts+" "+d.noun+", "+where+"\nNeed "+l.needed()+" in a row"
+                    +(i<done?"   ✓ Completed":i==done?"":"   🔒 Locked"));
+                c.addView(row);
+                if(i==done) {
+                    Button start=primaryButton(done>0||prefs.getInt("train_"+d.id+"_tries",0)>0?"Try goal "+(i+1):"Start goal "+(i+1));
+                    start.setOnClickListener(v->startDrillRound(d,level));
+                    c.addView(start,matchWrap(dp(46)));
+                } else if(i<done) {
+                    TextView again=linkButton("Practice again");
+                    again.setOnClickListener(v->startDrillRound(d,level));
+                    c.addView(again);
+                }
+            }
+            content.addView(c,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+    }
+
+    private void startDrillRound(Drill d,int level) {
+        DrillLevel l=d.levels[level];
+        DrillRound r=new DrillRound();
+        r.drill=d;r.level=level;r.distances=new int[l.attempts];r.made=new boolean[l.attempts];
+        r.lies=new String[l.attempts];
+        java.util.Random random=new java.util.Random();
+        int[] range=drillRange(d,l);
+        int shared=range[0]+random.nextInt(range[1]-range[0]+1);
+        for(int i=0;i<l.attempts;i++) {
+            r.distances[i]=d.newDistanceEachAttempt?range[0]+random.nextInt(range[1]-range[0]+1):shared;
+            if(d.reachFactor>0)r.distances[i]=roundTo5(r.distances[i]);
+            if(d.lies!=null)r.lies[i]=d.noDistance?d.lies[i%d.lies.length]:d.lies[random.nextInt(d.lies.length)];
+        }
+        trackEvent("training_round");
+        showDrillRound(r);
+    }
+
+    private void showDrillRound(final DrillRound r) {
+        content.removeAllViews();
+        final DrillLevel l=r.drill.levels[r.level];
+        final int needed=l.needed();
+        addTitle(r.drill.name,"Goal "+(r.level+1)+": "+needed+" in a row out of "+l.attempts+" "+r.drill.noun+".");
+        boolean passed=r.bestRun()>=needed;
+        int remaining=l.attempts-r.taken;
+        boolean failed=!passed&&(remaining<=0||(r.currentRun()+remaining<needed&&remaining<needed));
+        LinearLayout c=card();
+        c.addView(cardLabel("ATTEMPT "+Math.min(r.taken+1,l.attempts)+" OF "+l.attempts));
+        if(!passed&&!failed) {
+            if(!r.drill.noDistance) {
+                TextView dist=new TextView(this);
+                dist.setText(r.distances[r.taken]+" ft");
+                dist.setTextColor(INK);dist.setTextSize(44);dist.setTypeface(null,1);
+                c.addView(dist);
+                if(r.drill.reachFactor>0)
+                    c.addView(smallText("Land within "+Math.max(10,roundTo5(r.distances[r.taken]*.08))+" ft of the target distance, inside the fairway."));
+            }
+            if(r.lies[r.taken]!=null) {
+                TextView lie=new TextView(this);
+                lie.setText(r.drill.liesLabel+r.lies[r.taken]);
+                lie.setTextColor(primaryText);lie.setTextSize(17);lie.setPadding(0,0,0,dp(6));
+                c.addView(lie);
+            }
+            c.addView(smallText("Current streak: "+r.currentRun()+"   •   Best streak: "+r.bestRun()+" / "+needed));
+            Button made=primaryButton(r.drill.hit);
+            made.setOnClickListener(v->{r.made[r.taken]=true;r.taken++;showDrillRound(r);});
+            LinearLayout.LayoutParams mp=matchWrap(dp(56));mp.topMargin=dp(14);
+            c.addView(made,mp);
+            Button missed=secondaryButton(r.drill.miss);
+            missed.setOnClickListener(v->{r.made[r.taken]=false;r.taken++;showDrillRound(r);});
+            LinearLayout.LayoutParams xp=matchWrap(dp(52));xp.topMargin=dp(8);
+            c.addView(missed,xp);
+        } else {
+            int makes=0;
+            for(int i=0;i<r.taken;i++)if(r.made[i])makes++;
+            TextView result=new TextView(this);
+            result.setTextColor(INK);result.setTextSize(20);result.setTypeface(null,1);
+            if(passed) {
+                result.setText("Goal complete!");
+                if(r.level>=drillsCompleted(r.drill))
+                    prefs.edit().putInt("train_"+r.drill.id+"_done",r.level+1).apply();
+                trackEvent("training_goal_passed");
+            } else {
+                result.setText("Not this time");
+                prefs.edit().putInt("train_"+r.drill.id+"_tries",prefs.getInt("train_"+r.drill.id+"_tries",0)+1).apply();
+            }
+            c.addView(result);
+            c.addView(smallText("Longest streak "+r.bestRun()+" (needed "+needed+"). "+makes+" of "+r.taken+" "+r.drill.noun+" hit."));
+        }
+        content.addView(c,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+        if(!r.drill.tips.isEmpty()) {
+            TextView tipText=smallText(r.drill.tips);
+            tipText.setTextColor(primaryText);
+            tipText.setPadding(dp(4),0,dp(4),dp(10));
+            content.addView(tipText);
+        }
+        Button exit=secondaryButton(passed||failed?"Back to training":"Quit round");
+        exit.setOnClickListener(v->showPage("training"));
+        content.addView(exit,matchWrap(dp(46)));
+    }
+
     private void showFlight() {
         content.removeAllViews();
         addTitle("Flight path","See an illustrative path at different arm speeds.");
@@ -1186,6 +1471,12 @@ public class MainActivity extends Activity {
         }
 
         final ArrayList<Disc> choices=discsInCurrentBag();
+        Disc focusDisc=null;
+        if (focusDiscKey!=null) {
+            for(Disc candidate:discs)if(candidate.key().equals(focusDiscKey))focusDisc=candidate;
+            if(focusDisc!=null&&!choices.contains(focusDisc))choices.add(focusDisc);
+            comparisonKeys.clear();compareAll=false;
+        }
         if (choices.isEmpty()) {
             addCardHeader("Your "+currentBag+" bag is empty");
             addBody("Add discs to this bag or switch to My discs to explore your collection.");
@@ -1223,6 +1514,8 @@ public class MainActivity extends Activity {
         };
         discAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         discSpinner.setAdapter(discAdapter);
+        if (focusDisc!=null) discSpinner.setSelection(choices.indexOf(focusDisc));
+        focusDiscKey=null;
         selectorCard.addView(discSpinner,matchWrap(dp(46)));
         selectorCard.addView(cardLabel("THROWING HAND"));
         final Spinner handSpinner=new Spinner(this);
@@ -1252,7 +1545,7 @@ public class MainActivity extends Activity {
         compare.setOnClickListener(v->{trackEvent("compare_open");showCompareDialog();});
         LinearLayout.LayoutParams compareParams=matchWrap(dp(48));
         compareParams.bottomMargin=dp(12);
-        content.addView(compare,compareParams);
+        if(featureOn("compare"))content.addView(compare,compareParams);
 
         final LinearLayout speedCard=card();
         speedCard.addView(cardLabel("PLAYER ARM SPEED"));
@@ -1285,7 +1578,22 @@ public class MainActivity extends Activity {
         TextView plasticNote=smallText("");
         plasticNote.setPadding(0,dp(8),0,0);
         numbers.addView(plasticNote);
+        Button editDisc=secondaryButton("Edit disc info");
+        LinearLayout.LayoutParams editParams=matchWrap(dp(46));
+        editParams.topMargin=dp(10);
+        editDisc.setOnClickListener(v->{
+            if(choices.isEmpty())return;
+            showEditDiscDialog(choices.get(Math.max(0,Math.min(discSpinner.getSelectedItemPosition(),choices.size()-1))));
+        });
+        numbers.addView(editDisc,editParams);
         content.addView(numbers,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        final LinearLayout guideCard=card();
+        guideCard.addView(cardLabel("HOW IT FLIES & RELEASE TIPS"));
+        final TextView guideText=new TextView(this);
+        guideText.setTextColor(INK);guideText.setTextSize(14);guideText.setLineSpacing(dp(2),1f);
+        guideCard.addView(guideText);
+        content.addView(guideCard,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
 
         final Runnable update=new Runnable() {
             public void run() {
@@ -1297,7 +1605,10 @@ public class MainActivity extends Activity {
                 if(flightDiscs.isEmpty())flightDiscs.add(d);
                 graph.setDiscs(flightDiscs,mph,leftHanded);
                 speedLabel.setText(mph+" mph");
-                if(compareAll||!comparisonKeys.isEmpty()) {
+                boolean comparing=compareAll||!comparisonKeys.isEmpty();
+                guideCard.setVisibility(comparing?View.GONE:View.VISIBLE);
+                if(!comparing)guideText.setText(releaseGuide(d,mph));
+                if(comparing) {
                     numbersHead.setText("COMPARISON");
                     StringBuilder lines=new StringBuilder();
                     SpannableStringBuilder legend=new SpannableStringBuilder();
@@ -1362,6 +1673,69 @@ public class MainActivity extends Activity {
         content.addView(note);
     }
 
+    private String releaseGuide(Disc d,int mph) {
+        double power=armSpeedRatio(d,mph);
+        double t=d.effectiveTurn()*Math.pow(power,1.2);
+        double f=d.effectiveFade()*Math.max(.65,1.10-power*.25);
+        String turnDir=leftHanded?"left":"right",fadeDir=leftHanded?"right":"left";
+        int recommended=(int)Math.round(d.speed*3+27);
+        double average=prefs.getFloat("player_average_feet",0);
+        int estimate=estimateFeet(d,mph);
+        StringBuilder g=new StringBuilder();
+        String kind=d.speed>=10?"Distance driver":d.speed>=7?"Fairway driver":d.speed>=4?"Midrange":"Putter";
+        double idx=f+t;
+        String profile=idx>=2.5?"overstable":idx<=0?"understable":idx<=1.2?"stable to slightly understable":"stable to slightly overstable";
+        g.append(kind).append(", ").append(profile).append(" at your arm speed");
+        if(d.stability!=0)g.append(" (marked ").append(d.stabilityLabel().toLowerCase(java.util.Locale.ROOT)).append(" in this plastic)");
+        g.append(".\n");
+        g.append("Built to fly as rated at about ").append(recommended).append(" mph; your saved arm speed is ")
+            .append(mph).append(" mph (").append(Math.round(power*100)).append("%). ");
+        if(power<.8) g.append("That's below what this disc wants, so expect it to fade early and carry short. A slower disc will give you a cleaner flight.\n");
+        else if(power>1.15) g.append("You have more power than this disc needs, so it will turn more than its numbers suggest, especially flat or on anhyzer.\n");
+        else g.append("That's a good match, so the numbers should hold.\n");
+        if(average>0&&d.speed>=9&&estimate>average*1.1)
+            g.append("Your logged average is ").append((int)average).append(" ft, below this disc's ").append(estimate)
+                .append(" ft estimate. Expect it to land nearer your average until your speed improves.\n");
+        if(d.ratingAdjusted())
+            g.append("Rated ").append(formatFlightValue(d.turn)).append(" turn, but real flights rarely turn that much. Most throws fly closer to ")
+                .append(formatFlightValue(Math.round(d.fieldTurn()*2)/2.0)).append(" turn with about ")
+                .append(formatFlightValue(Math.round(d.fieldFade()*2)/2.0)).append(" fade, and plastic stability can move it either way. Use the stability setting if yours flies differently.\n");
+        g.append("\nFLAT RELEASE\n");
+        if(d.speed<=3) {
+            g.append("Flies straight and floats with very little turn or fade. It is dependable for touch shots, and a hard throw will still fade ").append(fadeDir).append(" at the end.\n");
+        } else if(t<=-2.5) {
+            g.append("Turns ").append(turnDir).append(" early and keeps drifting ").append(turnDir).append(" for most of the flight, often finishing well ").append(turnDir).append(" of center. Fade ").append(fadeDir).append(" is small or late.\n");
+        } else if(t<=-1.2) {
+            g.append("Flies straight at first, turns gently ").append(turnDir).append(", then fades back ").append(fadeDir).append(f>=2?" at the end":" slightly").append(" in an S-shape.\n");
+        } else if(t<=-.4) {
+            g.append("Turns a little ").append(turnDir).append(" and then holds that line with ").append(f>=2?"a soft fade back ":"almost no fade back ").append("to the ").append(fadeDir).append(".\n");
+        } else if(f>=3) {
+            g.append("Flies straight for a good while, then fades hard ").append(fadeDir).append(" at the end of the flight.\n");
+        } else if(f>=2) {
+            g.append("Flies straight for most of the flight before a moderate fade ").append(fadeDir).append(".\n");
+        } else {
+            g.append("Flies pretty straight for a long way before a soft fade ").append(fadeDir).append(" at the end.\n");
+        }
+        if(t<=-3.2) g.append("At your arm speed a flat release can keep turning over and land on its edge, becoming a roller.\n");
+        g.append("\nHYZER RELEASE (slight tilt)\n");
+        if(t<=-2.5) g.append("Flips up toward flat, holds a straight line, then fades ").append(fadeDir).append(". It is the best way to get a straight flight from this disc.\n");
+        else if(t<=-1.2) g.append("Holds a straighter line than flat with less ").append(turnDir).append(" turn, and the fade ").append(fadeDir).append(" comes in earlier.\n");
+        else g.append("Fades ").append(fadeDir).append(" sooner and finishes ").append(fadeDir).append(" of where a flat throw lands, with a bit less distance. Add more tilt for more ").append(fadeDir).append(" finish.\n");
+        g.append("\nANHYZER RELEASE (slight tilt)\n");
+        if(t<=-2.5) g.append("Turns hard ").append(turnDir).append(" and holds that angle for most of the flight, with little or no fade back.\n");
+        else if(t<=-1.2) g.append("Turns ").append(turnDir).append(" and holds the line much longer, with the fade ").append(fadeDir).append(" delayed to the very end.\n");
+        else if(f>=3) g.append("Starts ").append(turnDir).append(" and flies straight to a gentle ").append(turnDir).append(" line, then fades back ").append(fadeDir).append(" late. It is a good shape for a controlled S-curve.\n");
+        else g.append("Drifts ").append(turnDir).append(" and holds it longer, then fades back ").append(fadeDir).append(" late and softly.\n");
+        if(t<=-2.5) {
+            g.append("\nROLLER THROW\n");
+            g.append("Throw it with a lot of anhyzer and a low release. The disc turns ").append(turnDir)
+                .append(" until it nose-dives, lands on its edge and rolls for much of the distance. Rollers are strategic for low ceilings, tunnels, long gaps and getting past obstacles. Disc golfers often reach for very understable molds like the Rollo and Founder for this. Expect it to roll ")
+                .append(turnDir).append(" and then fade ").append(fadeDir).append(" as it loses speed. Throw it on a hyzer instead if you want it to flip up and fly straight.\n");
+        }
+        g.append("\nThese tips come from the disc's flight numbers, plastic stability, and your arm speed. They are guidance, not measured flight data, and wind, release angle and disc wear change real flights.");
+        return g.toString();
+    }
+
     private ArrayList<Disc> comparisonDiscs() {
         ArrayList<Disc> result=new ArrayList<>();
         if(compareAll) result.addAll(discs);
@@ -1404,7 +1778,7 @@ public class MainActivity extends Activity {
         double power=armSpeedRatio(d,mph);
         double base=54+d.speed*14+d.glide*11;
         if(d.speed>=11) base+=18;
-        double stability=d.turn*(-2.5)+d.fade*2.0;
+        double stability=d.effectiveTurn()*(-2.5)+d.effectiveFade()*2.0;
         double weightEffect=Math.max(.90,Math.min(1.02,1.05-d.weight/3500.0));
         int feet=(int)Math.round((base+stability)*Math.pow(power,1.18)*weightEffect);
         return Math.max(55,feet);
@@ -1412,8 +1786,8 @@ public class MainActivity extends Activity {
 
     private int estimateLateralFeet(Disc d,int mph) {
         double power=armSpeedRatio(d,mph);
-        double turnFeet=-d.turn*Math.pow(power,1.2)*6.5;
-        double fadeFeet=d.fade*Math.max(.65,1.10-power*.25)*10;
+        double turnFeet=-d.effectiveTurn()*Math.pow(power,1.2)*6.5;
+        double fadeFeet=d.effectiveFade()*Math.max(.65,1.10-power*.25)*10;
         return (int)Math.round(turnFeet-fadeFeet);
     }
 
@@ -1709,58 +2083,44 @@ public class MainActivity extends Activity {
         }
     }
 
+    private boolean allDiscsOpen=false;
+
     private void showCollection() {
         content.removeAllViews();
-        addTitle("My discs",discs.size()+" disc"+(discs.size()==1?"":"s")+" in your collection");
+        addTitle("Bag & discs",bags.size()+" bag"+(bags.size()==1?"":"s")+" • "+discs.size()+" disc"+(discs.size()==1?"":"s"));
+        addSectionHeading("My bags");
+        addBagsSection();
         Button add=primaryButton("+  Add a disc");
         add.setOnClickListener(v->showAddDiscDialog());
         content.addView(add,matchWrap(dp(52)));
+        Button toggleAll=secondaryButton("All discs ("+discs.size()+")  "+(allDiscsOpen?"▴":"▾"));
+        toggleAll.setOnClickListener(v->{allDiscsOpen=!allDiscsOpen;showCollection();});
+        LinearLayout.LayoutParams allParams=matchWrap(dp(52));
+        allParams.topMargin=dp(14);
+        content.addView(toggleAll,allParams);
+        if(!allDiscsOpen)return;
         if (discs.isEmpty()) {
             addEmptyCard("No discs yet","Add your first disc to record its brand, plastic, color, weight, and flight numbers.");
             return;
         }
-        for (final Disc d:discs) {
-            LinearLayout row=card();
-            LinearLayout top=new LinearLayout(this);
-            top.setGravity(Gravity.CENTER_VERTICAL);
-            View swatch=new View(this);
-            swatch.setBackground(round(colorFromName(d.color),dp(50)));
-            top.addView(swatch,new LinearLayout.LayoutParams(dp(18),dp(18)));
-            TextView name=new TextView(this);
-            name.setText("  "+d.name);
-            name.setTextColor(INK);
-            name.setTextSize(18);
-            name.setTypeface(null,1);
-            top.addView(name,new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1));
-            TextView brand=new TextView(this);
-            brand.setText(d.brand);
-            brand.setTextColor(MUTED);
-            brand.setTextSize(13);
-            top.addView(brand);
-            row.addView(top);
-            TextView detail=new TextView(this);
-            detail.setText(d.plastic+"  •  "+d.color+"  •  "+formatWeight(d.weight)+" g");
-            detail.setTextColor(MUTED);
-            detail.setTextSize(13);
-            detail.setPadding(0,dp(9),0,dp(5));
-            row.addView(detail);
-            TextView nums=new TextView(this);
-            nums.setText(d.flightNumbers());
-            nums.setTextColor(primaryText);
-            nums.setTextSize(16);
-            nums.setTypeface(null,1);
-            row.addView(nums);
-            row.setOnLongClickListener(v->{confirmDeleteDisc(d);return true;});
-            content.addView(row,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
-        }
-        TextView hint=smallText("Long-press a disc to remove it.");
+        for (final Disc d:discs)
+            content.addView(discDetailCard(d,null),matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView hint=smallText("Tap a disc to see its flight and release tips. Long-press to remove it.");
         hint.setPadding(dp(4),dp(10),dp(4),0);
         content.addView(hint);
     }
 
-    private void showBags() {
-        content.removeAllViews();
-        addTitle("My bags","Make a separate setup for each course or brand.");
+    private void addSectionHeading(String text) {
+        TextView heading=new TextView(this);
+        heading.setText(text);
+        heading.setTextColor(primaryText);heading.setTextSize(18);heading.setTypeface(null,1);
+        heading.setPadding(dp(4),dp(14),0,dp(8));
+        content.addView(heading);
+    }
+
+    private void showBags() { showCollection(); }
+
+    private void addBagsSection() {
         Button create=primaryButton("+  Create a bag");
         create.setOnClickListener(v->showAddBagDialog());
         content.addView(create,matchWrap(dp(52)));
@@ -1779,15 +2139,16 @@ public class MainActivity extends Activity {
             TextView count=smallText(bag.discKeys.size()+" discs");
             count.setPadding(0,dp(4),0,dp(10));
             item.addView(count);
+            for(Disc inBag:discsInBag(bag)) {
+                View detailCard=discDetailCard(inBag,bag);
+                ((LinearLayout.LayoutParams)detailCard.getLayoutParams()).bottomMargin=dp(8);
+                detailCard.setBackground(round(SOFT,dp(18)));
+                item.addView(detailCard);
+            }
             LinearLayout actions=new LinearLayout(this);
-            Button manage=secondaryButton("Choose discs");
+            Button manage=secondaryButton("In the Bag");
             manage.setOnClickListener(v->showBagContents(bag));
             actions.addView(manage,new LinearLayout.LayoutParams(0,dp(46),1));
-            Button use=secondaryButton(bag.name.equals(currentBag)?"Active":"Use bag");
-            use.setOnClickListener(v->{trackEvent("bag_switch");currentBag=bag.name;saveData();showPage("flight");});
-            LinearLayout.LayoutParams useParams=new LinearLayout.LayoutParams(0,dp(46),1);
-            useParams.leftMargin=dp(8);
-            actions.addView(use,useParams);
             item.addView(actions);
             content.addView(item,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
         }
@@ -2025,6 +2386,12 @@ public class MainActivity extends Activity {
             public void onNothingSelected(AdapterView<?> p){}
         });
         form.addView(weightOptions);
+        form.addView(cardLabel("STABILITY IN THIS PLASTIC"));
+        final Spinner stabilitySpinner=new Spinner(this);
+        stabilitySpinner.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
+            new String[]{"Neutral (as rated)","Understable","Overstable"}));
+        form.addView(stabilitySpinner,matchWrap(dp(46)));
+        form.addView(smallText("Same mold, different plastic can fly differently. Pick how this one actually flies; the chart adjusts turn and fade."));
         TextView plasticLabel=cardLabel("PLASTIC OPTIONS");
         form.addView(plasticLabel);
         form.addView(plasticSpinner);
@@ -2060,6 +2427,8 @@ public class MainActivity extends Activity {
             }
             Disc d=new Disc(b,n,nonempty(plastic.getText().toString(),"Unspecified"),
                 nonempty(color.getText().toString(),"Unknown"),wt,sp,gl,tr,fa);
+            int stabilityChoice=stabilitySpinner.getSelectedItemPosition();
+            d.stability=stabilityChoice==1?-1:stabilityChoice==2?1:0;
             discs.add(d);
             trackEvent("disc_add");
             Bag active=getBag(currentBag);
@@ -2067,6 +2436,68 @@ public class MainActivity extends Activity {
             saveData();dialog.dismiss();
             if ("flight".equals(page)) showFlight(); else if ("bags".equals(page)) showBags(); else showCollection();
             toast("Disc added to "+(active==null?"your collection":active.name)+".");
+        }));
+        dialog.show();
+    }
+
+    private void showEditDiscDialog(final Disc d) {
+        final EditText brand=field("Brand or maker");brand.setText(d.brand);
+        final EditText name=field("Disc name");name.setText(d.name);
+        final EditText plastic=field("Plastic");plastic.setText(d.plastic);
+        final EditText color=field("Color");color.setText(d.color);
+        final EditText weight=decimalNumberField("Weight in grams");weight.setText(formatWeight(d.weight));
+        final EditText speed=decimalNumberField("Speed (1–14.5)");speed.setText(formatFlightValue(d.speed));
+        final EditText glide=decimalNumberField("Glide (1–7)");glide.setText(formatFlightValue(d.glide));
+        final EditText turn=decimalNumberField("Turn (0 to -5)");turn.setText(formatFlightValue(d.turn));
+        final EditText fade=decimalNumberField("Fade (0–5)");fade.setText(formatFlightValue(d.fade));
+        final Spinner stability=new Spinner(this);
+        stability.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,
+            new String[]{"Neutral (as rated)","Understable","Overstable"}));
+        stability.setSelection(d.stability<0?1:d.stability>0?2:0);
+        LinearLayout form=new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20),dp(4),dp(20),dp(8));
+        for(EditText f:new EditText[]{brand,name,plastic,color,weight,speed,glide,turn,fade})form.addView(f);
+        form.addView(smallText("Listed plastics: "+catalogPlastics(d.brand,d.name,brandPlastics(d.brand))));
+        form.addView(cardLabel("STABILITY IN THIS PLASTIC"));
+        form.addView(stability,matchWrap(dp(46)));
+        ScrollView scroller=new ScrollView(this);
+        scroller.addView(form);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Edit disc")
+            .setView(scroller).setNegativeButton("Cancel",null)
+            .setPositiveButton("Save",null).create();
+        dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button->{
+            String b=brand.getText().toString().trim(),n=name.getText().toString().trim();
+            if(b.isEmpty()||n.isEmpty()){toast("Enter a brand and disc name.");return;}
+            double sp=parseRequiredDecimal(speed.getText().toString(),1,14.5,"Speed",speed);
+            if(Double.isNaN(sp))return;
+            double gl=parseRequiredDecimal(glide.getText().toString(),1,7,"Glide",glide);
+            if(Double.isNaN(gl))return;
+            double tr=parseRequiredDecimal(turn.getText().toString(),-5,0,"Turn",turn);
+            if(Double.isNaN(tr))return;
+            double fa=parseRequiredDecimal(fade.getText().toString(),0,5,"Fade",fade);
+            if(Double.isNaN(fa))return;
+            double wt=parseRequiredDecimal(weight.getText().toString(),80,250,"Weight",weight);
+            if(Double.isNaN(wt))return;
+            String oldKey=d.key();
+            d.brand=b;d.name=n;d.plastic=nonempty(plastic.getText().toString().trim(),"Unspecified");
+            d.color=nonempty(color.getText().toString().trim(),"Unknown");
+            d.weight=wt;d.speed=sp;d.glide=gl;d.turn=tr;d.fade=fa;
+            int choice=stability.getSelectedItemPosition();
+            d.stability=choice==1?-1:choice==2?1:0;
+            String newKey=d.key();
+            for(Bag bag:bags) {
+                int i=bag.discKeys.indexOf(oldKey);
+                if(i>=0) {
+                    bag.discKeys.remove(i);
+                    if(!bag.discKeys.contains(newKey))bag.discKeys.add(i,newKey);
+                }
+            }
+            trackEvent("disc_edit");
+            saveData();dialog.dismiss();
+            focusDiscKey=newKey;
+            showFlight();
+            toast("Disc updated.");
         }));
         dialog.show();
     }
@@ -2128,7 +2559,7 @@ public class MainActivity extends Activity {
                 JSONObject o=new JSONObject();
                 o.put("brand",d.brand);o.put("name",d.name);o.put("plastic",d.plastic);
                 o.put("color",d.color);o.put("weight",d.weight);o.put("speed",d.speed);
-                o.put("glide",d.glide);o.put("turn",d.turn);o.put("fade",d.fade);ds.put(o);
+                o.put("glide",d.glide);o.put("turn",d.turn);o.put("fade",d.fade);o.put("stability",d.stability);ds.put(o);
             }
             JSONArray bs=new JSONArray();
             for(Bag b:bags) {
@@ -2146,9 +2577,11 @@ public class MainActivity extends Activity {
             JSONArray ds=new JSONArray(prefs.getString("discs","[]"));
             for(int i=0;i<ds.length();i++) {
                 JSONObject o=ds.getJSONObject(i);
-                discs.add(new Disc(o.getString("brand"),o.getString("name"),o.optString("plastic","Unspecified"),
+                Disc loaded=new Disc(o.getString("brand"),o.getString("name"),o.optString("plastic","Unspecified"),
                     o.optString("color","Unknown"),o.optDouble("weight",175),o.optDouble("speed",7),
-                    o.optDouble("glide",5),o.optDouble("turn",0),o.optDouble("fade",1)));
+                    o.optDouble("glide",5),o.optDouble("turn",0),o.optDouble("fade",1));
+                loaded.stability=o.optInt("stability",0);
+                discs.add(loaded);
             }
             JSONArray bs=new JSONArray(prefs.getString("bags","[]"));
             for(int i=0;i<bs.length();i++) {
@@ -2332,6 +2765,108 @@ public class MainActivity extends Activity {
         }
     }
 
+    // 0 before `from`, 1 after `to`, eased so slope is continuous (straight, then turn, then fade).
+    private float smoothRamp(float t,float from,float to,float power) {
+        float u=Math.max(0f,Math.min(1f,(t-from)/(to-from)));
+        return power<=1f?u*u*(3f-2f*u):(float)Math.pow(u,power);
+    }
+
+    private Path flightPath(Disc disc,int mph,float startX,float startY,float top,
+                            float feetScale,boolean leftHanded) {
+        int feet=estimateFeet(disc,mph);
+        float normalized=Math.min(.96f,feet/450f);
+        float endY=startY-(startY-top)*normalized;
+        double power=armSpeedRatio(disc,mph);
+        float handDirection=leftHanded?-1f:1f;
+        float turnOffset=(float)(-disc.effectiveTurn()*Math.pow(power,1.2)*6.5)*feetScale*handDirection;
+        float fadeOffset=(float)(-disc.effectiveFade()*Math.max(.65,1.10-power*.25)*10)*feetScale*handDirection;
+        float travel=startY-endY;
+        float lateralScale=Math.min(1f,travel*.30f/(Math.abs(turnOffset)+Math.abs(fadeOffset)));
+        turnOffset*=lateralScale;
+        fadeOffset*=lateralScale;
+        Path path=new Path();
+        path.moveTo(startX,startY);
+        int steps=90;
+        for(int i=1;i<=steps;i++) {
+            float t=i/(float)steps;
+            float x=startX+turnOffset*smoothRamp(t,.12f,.62f,1f)
+                +fadeOffset*smoothRamp(t,.45f,1f,2.2f);
+            float y=startY-travel*(t-.1f*t*t*t)/.9f;
+            path.lineTo(x,y);
+        }
+        return path;
+    }
+
+    private class FlightThumbnail extends View {
+        private final Disc disc;
+        private final Paint tp=new Paint(Paint.ANTI_ALIAS_FLAG);
+        FlightThumbnail(Context context,Disc disc) { super(context);this.disc=disc; }
+        @Override protected void onDraw(Canvas canvas) {
+            int w=getWidth(),h=getHeight();
+            tp.setStyle(Paint.Style.FILL);tp.setColor(SOFT);
+            canvas.drawRoundRect(0,0,w,h,dp(12),dp(12),tp);
+            float top=dp(8),bottom=h-dp(8),cx=w/2f;
+            float feetScale=(bottom-top)/450f;
+            tp.setStyle(Paint.Style.STROKE);tp.setStrokeWidth(dp(1));tp.setColor(GRID);
+            canvas.drawLine(cx,top,cx,bottom,tp);
+            int mph=prefs.getInt("player_arm_speed_mph",55);
+            Path path=flightPath(disc,mph,cx,bottom,top,feetScale,leftHanded);
+            PathMeasure measure=new PathMeasure(path,false);
+            float length=measure.getLength();
+            float[] phaseStarts={0f,.15f,.5f,1f};
+            int[] colors={0xFFE53935,0xFFFB8C00,0xFFFDD835};
+            tp.setStrokeWidth(dp(3));tp.setStrokeCap(Paint.Cap.ROUND);
+            for(int i=0;i<3;i++) {
+                Path segment=new Path();
+                measure.getSegment(length*phaseStarts[i],length*phaseStarts[i+1],segment,true);
+                tp.setColor(colors[i]);
+                canvas.drawPath(segment,tp);
+            }
+        }
+    }
+
+    private View discDetailCard(final Disc d,final Bag fromBag) {
+        LinearLayout row=card();
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout info=new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout top=new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        View swatch=new View(this);
+        swatch.setBackground(round(colorFromName(d.color),dp(50)));
+        top.addView(swatch,new LinearLayout.LayoutParams(dp(18),dp(18)));
+        TextView name=new TextView(this);
+        name.setText("  "+d.name);name.setTextColor(INK);name.setTextSize(18);name.setTypeface(null,1);
+        top.addView(name,new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1));
+        info.addView(top);
+        TextView brand=smallText(d.brand);
+        brand.setPadding(0,dp(4),0,0);
+        info.addView(brand);
+        TextView detail=smallText(d.plastic+"  •  "+d.color+"  •  "+formatWeight(d.weight)+" g");
+        detail.setPadding(0,dp(4),0,dp(2));
+        info.addView(detail);
+        TextView stabilityText=smallText(d.stabilityLabel()+" in this plastic");
+        stabilityText.setPadding(0,0,0,dp(5));
+        info.addView(stabilityText);
+        TextView nums=new TextView(this);
+        nums.setText(d.flightNumbers());nums.setTextColor(primaryText);nums.setTextSize(16);nums.setTypeface(null,1);
+        info.addView(nums);
+        row.addView(info,new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1));
+        FlightThumbnail thumbnail=new FlightThumbnail(this,d);
+        LinearLayout.LayoutParams tl=new LinearLayout.LayoutParams(dp(74),dp(100));
+        tl.leftMargin=dp(10);
+        row.addView(thumbnail,tl);
+        row.setOnClickListener(v->{
+            if(fromBag!=null)currentBag=fromBag.name;
+            focusDiscKey=d.key();
+            saveData();
+            showPage("flight");
+        });
+        row.setOnLongClickListener(v->{confirmDeleteDisc(d);return true;});
+        return row;
+    }
+
     private class FlightView extends View {
         private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         private ArrayList<Disc> flightDiscs=new ArrayList<>();
@@ -2363,38 +2898,6 @@ public class MainActivity extends Activity {
         @Override protected void onDetachedFromWindow() {
             animationStart=0;
             super.onDetachedFromWindow();
-        }
-
-        // 0 before `from`, 1 after `to`, eased so slope is continuous (straight, then turn, then fade).
-        private float smoothRamp(float t,float from,float to,float power) {
-            float u=Math.max(0f,Math.min(1f,(t-from)/(to-from)));
-            return power<=1f?u*u*(3f-2f*u):(float)Math.pow(u,power);
-        }
-
-        private Path flightPath(Disc disc,float startX,float startY,float top,
-                                float feetScale,boolean leftHanded) {
-            int feet=estimateFeet(disc,mph);
-            float normalized=Math.min(.96f,feet/450f);
-            float endY=startY-(startY-top)*normalized;
-            double power=armSpeedRatio(disc,mph);
-            float handDirection=leftHanded?-1f:1f;
-            float turnOffset=(float)(-disc.turn*Math.pow(power,1.2)*6.5)*feetScale*handDirection;
-            float fadeOffset=(float)(-disc.fade*Math.max(.65,1.10-power*.25)*10)*feetScale*handDirection;
-            float travel=startY-endY;
-            float lateralScale=Math.min(1f,travel*.30f/(Math.abs(turnOffset)+Math.abs(fadeOffset)));
-            turnOffset*=lateralScale;
-            fadeOffset*=lateralScale;
-            Path path=new Path();
-            path.moveTo(startX,startY);
-            int steps=90;
-            for(int i=1;i<=steps;i++) {
-                float t=i/(float)steps;
-                float x=startX+turnOffset*smoothRamp(t,.12f,.62f,1f)
-                    +fadeOffset*smoothRamp(t,.45f,1f,2.2f);
-                float y=startY-travel*(t-.1f*t*t*t)/.9f;
-                path.lineTo(x,y);
-            }
-            return path;
         }
 
         @Override protected void onDraw(Canvas canvas) {
@@ -2448,7 +2951,7 @@ public class MainActivity extends Activity {
             for(int i=0;i<flightDiscs.size();i++) {
                 Disc disc=flightDiscs.get(i);
                 int color=flightDiscs.size()>1?comparisonColor(i):colorFromName(disc.color);
-                Path path=flightPath(disc,startX,startY,top,feetScale,leftHandedThrow);
+                Path path=flightPath(disc,mph,startX,startY,top,feetScale,leftHandedThrow);
                 PathMeasure measure=new PathMeasure(path,false);
                 float length=measure.getLength();
                 float[] position=new float[2],tangent=new float[2];
