@@ -1237,10 +1237,10 @@ public class MainActivity extends Activity {
 
         final FlightView graph=new FlightView(this);
         graph.setBackground(round(SURFACE,dp(24)));
-        LinearLayout.LayoutParams graphParams=matchWrap(dp(225));
+        LinearLayout.LayoutParams graphParams=matchWrap(dp(440));
         graphParams.topMargin=dp(14);
         content.addView(graph,graphParams);
-        TextView graphKey=smallText("Open marker = turn • filled marker = fade and finish");
+        TextView graphKey=smallText("Red = release and straight • orange = turn • yellow = fade (disc slowing down)");
         graphKey.setPadding(dp(6),dp(4),dp(6),dp(6));
         content.addView(graphKey);
         final TextView comparisonLegend=smallText("");
@@ -2365,6 +2365,12 @@ public class MainActivity extends Activity {
             super.onDetachedFromWindow();
         }
 
+        // 0 before `from`, 1 after `to`, eased so slope is continuous (straight, then turn, then fade).
+        private float smoothRamp(float t,float from,float to,float power) {
+            float u=Math.max(0f,Math.min(1f,(t-from)/(to-from)));
+            return power<=1f?u*u*(3f-2f*u):(float)Math.pow(u,power);
+        }
+
         private Path flightPath(Disc disc,float startX,float startY,float top,
                                 float feetScale,boolean leftHanded) {
             int feet=estimateFeet(disc,mph);
@@ -2378,16 +2384,16 @@ public class MainActivity extends Activity {
             float lateralScale=Math.min(1f,travel*.30f/(Math.abs(turnOffset)+Math.abs(fadeOffset)));
             turnOffset*=lateralScale;
             fadeOffset*=lateralScale;
-            float turnProgress=.58f;
-            float turnX=startX+turnOffset;
-            float turnY=startY-travel*turnProgress;
-            float endX=startX+turnOffset+fadeOffset;
             Path path=new Path();
             path.moveTo(startX,startY);
-            path.cubicTo(startX,startY-travel*turnProgress/3f,
-                turnX,turnY-travel*turnProgress/3f,turnX,turnY);
-            path.cubicTo(turnX,turnY+travel*(1f-turnProgress)/3f,
-                endX,endY-travel*(1f-turnProgress)/3f,endX,endY);
+            int steps=90;
+            for(int i=1;i<=steps;i++) {
+                float t=i/(float)steps;
+                float x=startX+turnOffset*smoothRamp(t,.12f,.62f,1f)
+                    +fadeOffset*smoothRamp(t,.45f,1f,2.2f);
+                float y=startY-travel*(t-.1f*t*t*t)/.9f;
+                path.lineTo(x,y);
+            }
             return path;
         }
 
@@ -2396,7 +2402,7 @@ public class MainActivity extends Activity {
             int w=getWidth(),h=getHeight();
             p.setStyle(Paint.Style.FILL);p.setColor(SURFACE);
             canvas.drawRoundRect(0,0,w,h,dp(24),dp(24),p);
-            float left=dp(47),right=w-dp(18),top=dp(48),bottom=h-dp(22);
+            float left=dp(58),right=w-dp(14),top=dp(56),bottom=h-dp(22);
             float center=(left+right)*.5f;
             float feetScale=(bottom-top)/450f;
             Path fairway=new Path();
@@ -2414,13 +2420,13 @@ public class MainActivity extends Activity {
                 p.setColor(GRID);
                 canvas.drawLine(left,y,right,y,p);
                 p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.RIGHT);
-                p.setTextSize(dp(10));p.setColor(MUTED);
-                canvas.drawText(feet+" ft",left-dp(7),y+dp(4),p);
+                p.setTextSize(dp(13));p.setColor(MUTED);
+                canvas.drawText(feet+" ft",left-dp(7),y+dp(5),p);
                 p.setStyle(Paint.Style.STROKE);
             }
             p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
-            p.setTextSize(dp(9));p.setColor(MUTED);
-            for(int lateralFeet=-300;lateralFeet<=300;lateralFeet+=50) {
+            p.setTextSize(dp(12));p.setColor(MUTED);
+            for(int lateralFeet=-300;lateralFeet<=300;lateralFeet+=100) {
                 float x=center+lateralFeet*feetScale;
                 if(x<left||x>right)continue;
                 p.setColor(lateralFeet==0?CENTER_LINE:MINOR_LINE);
@@ -2429,10 +2435,10 @@ public class MainActivity extends Activity {
                 canvas.drawLine(x,top,x,bottom,p);
                 p.setStyle(Paint.Style.FILL);p.setColor(MUTED);
                 String label=lateralFeet>0?"+"+lateralFeet:Integer.toString(lateralFeet);
-                canvas.drawText(label,x,top-dp(5),p);
+                canvas.drawText(label,x,top-dp(7),p);
             }
-            p.setTextAlign(Paint.Align.LEFT);p.setTextSize(dp(10));
-            canvas.drawText("DISTANCE ↑  •  LATERAL OFFSET (ft)  •  "+(leftHandedThrow?"LHBH":"RHBH"),left,dp(24),p);
+            p.setTextAlign(Paint.Align.LEFT);p.setTextSize(dp(11));
+            canvas.drawText("DISTANCE ↑ • SIDEWAYS (ft) • "+(leftHandedThrow?"LHBH":"RHBH"),left,dp(24),p);
             if(flightDiscs.isEmpty())return;
 
             float startX=center,startY=bottom;
@@ -2446,37 +2452,38 @@ public class MainActivity extends Activity {
                 PathMeasure measure=new PathMeasure(path,false);
                 float length=measure.getLength();
                 float[] position=new float[2],tangent=new float[2];
-                float[] turnPosition=new float[2],turnTangent=new float[2];
                 measure.getPosTan(length*progress,position,tangent);
-                measure.getPosTan(length*.58f,turnPosition,turnTangent);
+                boolean single=flightDiscs.size()==1;
+                int[] phaseColors=single?new int[]{0xFFE53935,0xFFFB8C00,0xFFFDD835}
+                    :new int[]{color,color,color};
+                float[] phaseStarts={0f,.15f,.5f,1f};
                 p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(dp(2));
                 p.setStrokeCap(Paint.Cap.ROUND);
                 p.setStrokeJoin(Paint.Join.ROUND);
-                p.setColor(Color.argb(45,Color.red(color),Color.green(color),Color.blue(color)));
-                canvas.drawPath(path,p);
-                Path trail=new Path();
-                if(progress>0)measure.getSegment(0,length*progress,trail,true);
-                p.setStrokeWidth(dp(flightDiscs.size()>1?3:4));
-                p.setColor(color);
-                canvas.drawPath(trail,p);
+                for(int phase=0;phase<3;phase++) {
+                    float from=length*phaseStarts[phase],to=length*phaseStarts[phase+1];
+                    int c=phaseColors[phase];
+                    Path segment=new Path();
+                    measure.getSegment(from,to,segment,true);
+                    p.setStrokeWidth(dp(2));
+                    p.setColor(Color.argb(55,Color.red(c),Color.green(c),Color.blue(c)));
+                    canvas.drawPath(segment,p);
+                    float shown=Math.min(to,length*progress);
+                    if(shown>from) {
+                        Path trail=new Path();
+                        measure.getSegment(from,shown,trail,true);
+                        p.setStrokeWidth(dp(single?4:3));
+                        p.setColor(c);
+                        canvas.drawPath(trail,p);
+                    }
+                }
+                int markerColor=single?(progress<.15f?phaseColors[0]:progress<.5f?phaseColors[1]:phaseColors[2]):color;
                 p.setStyle(Paint.Style.FILL);
-                p.setColor(SURFACE);
-                canvas.drawCircle(turnPosition[0],turnPosition[1],dp(5),p);
-                p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(dp(2));
-                p.setColor(color);
-                canvas.drawCircle(turnPosition[0],turnPosition[1],dp(5),p);
-                float[] endPosition=new float[2];
-                float[] endTangent=new float[2];
-                measure.getPosTan(length,endPosition,endTangent);
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(color);
-                canvas.drawCircle(endPosition[0],endPosition[1],dp(5),p);
+                p.setColor(markerColor);
                 canvas.save();
                 canvas.rotate((float)Math.toDegrees(Math.atan2(tangent[1],tangent[0])),
                     position[0],position[1]);
-                p.setColor(color);
+                p.setColor(markerColor);
                 canvas.drawOval(position[0]-dp(9),position[1]-dp(5),
                     position[0]+dp(9),position[1]+dp(5),p);
                 p.setStyle(Paint.Style.STROKE);
@@ -2492,7 +2499,7 @@ public class MainActivity extends Activity {
             p.setTextAlign(Paint.Align.RIGHT);
             p.setTextSize(dp(10));
             p.setColor(primary);
-            canvas.drawText("LIVE FLIGHT",right,dp(24),p);
+            canvas.drawText(flightDiscs.size()==1?"RELEASE · TURN · FADE":"LIVE FLIGHT",right,dp(24),p);
             if(isAttachedToWindow())postInvalidateOnAnimation();
         }
 
