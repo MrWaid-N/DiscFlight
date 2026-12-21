@@ -18,3 +18,4 @@ Requires Android 8.0 (API 26) or newer. To install, download the APK and open it
 ## Feedback
 
 If you're testing the app, use **Feedback** in DiscFlight to share diagnostics when useful, and send any observations to the person who shared this build with you.
+Please email me at kingjamesnik@tutamail.com with feedback on the app. Everything is appreciated! 
