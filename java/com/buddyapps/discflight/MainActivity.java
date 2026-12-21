@@ -1,0 +1,2500 @@
+package com.buddyapps.discflight;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PathMeasure;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewParent;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.BaseAdapter;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.Spinner;
+import android.widget.TextView;
+import android.widget.Toast;
+import android.widget.SearchView;
+import android.view.MotionEvent;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.TreeMap;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+
+public class MainActivity extends Activity {
+    private static final String PREFS = "discflight";
+    private static final String CRASH_FILE = "last_crash.txt";
+    private static final String PROFILE_PREFIX = "DISCFLIGHT_PROFILE_V1\n";
+    private static boolean crashHandlerInstalled;
+    private int BG;
+    private int SURFACE;
+    private int INK;
+    private int MUTED;
+    private int SOFT;
+    private int GRID;
+    private int CENTER_LINE;
+    private int MINOR_LINE;
+    private SharedPreferences prefs;
+    private LinearLayout root, content, nav;
+    private ArrayList<Disc> discs = new ArrayList<>();
+    private ArrayList<Bag> bags = new ArrayList<>();
+    private ArrayList<FriendProfile> friends = new ArrayList<>();
+    private String currentBag = "Main Bag";
+    private String page = "flight";
+    private ArrayList<String> comparisonKeys = new ArrayList<>();
+    private boolean compareAll = false;
+    private boolean leftHanded = false;
+    private int primary;
+    private int primaryText;
+    private String appearance = "light";
+
+    private static class FriendProfile {
+        String username,name;
+        double averageFeet,bestFeet;
+        int armSpeedMph;
+        ArrayList<String> bags;
+        FriendProfile(String username,String name,double averageFeet,double bestFeet,int armSpeedMph,
+                      ArrayList<String> bags) {
+            this.username=username;this.name=name;this.averageFeet=averageFeet;
+            this.bestFeet=bestFeet;this.armSpeedMph=armSpeedMph;this.bags=bags;
+        }
+    }
+
+    private static class Disc {
+        String brand, name, plastic, color;
+        double weight;
+        double speed;
+        double glide;
+        double turn, fade;
+        Disc(String brand, String name, String plastic, String color, double weight,
+             double speed, double glide, double turn, double fade) {
+            this.brand=brand; this.name=name; this.plastic=plastic; this.color=color;
+            this.weight=weight; this.speed=speed; this.glide=glide; this.turn=turn; this.fade=fade;
+        }
+        String key() {
+            return brand+"|"+name+"|"+plastic+"|"+color+"|"+weight+"|"+
+                formatFlightValue(speed)+"|"+formatFlightValue(glide)+"|"+turn+"|"+fade;
+        }
+        String flightNumbers() {
+            return formatFlightValue(speed)+" / "+formatFlightValue(glide)+" / "+
+                formatFlightValue(turn)+" / "+formatFlightValue(fade);
+        }
+    }
+
+    private double parseRequiredDecimal(String value,double min,double max,String label,EditText field) {
+        try {
+            double n=Double.parseDouble(value.trim());
+            if(Double.isNaN(n)||Double.isInfinite(n)||n<min||n>max) {
+                toast(label+" must be between "+formatFlightValue(min)+" and "+formatFlightValue(max)+".");
+                field.requestFocus();
+                return Double.NaN;
+            }
+            return n;
+        } catch(NumberFormatException e) {
+            toast("Enter "+label.toLowerCase()+".");
+            field.requestFocus();
+            return Double.NaN;
+        }
+    }
+
+    private static String formatFlightValue(double value) {
+        return value==Math.rint(value)?Long.toString((long)value):Double.toString(value);
+    }
+
+    private String catalogPlastics(String brand,String name,String declared) {
+        String key=(brand+" "+name).toLowerCase(java.util.Locale.ROOT);
+        switch(key) {
+            case "innova destroyer": return "DX,Pro,Star,Champion,GStar,Star Halo,Blizzard Champion,Metal Flake,Proto Glow Champion";
+            case "innova leopard": return "DX,Pro,Star,Champion";
+            case "innova roadrunner": return "Star,Champion,GStar,Halo Star,Glow Champion";
+            case "innova teebird": return "DX,Star,Champion,GStar,Halo Star,Metal Flake";
+            case "innova firebird": return "DX,Star,Champion,GStar,Halo Star";
+            case "innova roc": return "DX,Pro,Star,Proto Glow,KC Pro";
+            case "innova mako3": return "DX,Star,Champion,GStar,Halo Star,Proto Glow,Glow Champion,XT";
+            case "innova aviar": return "DX,Pro,Star,Champion,GStar,Halo Star,XT,Yeti Pro,R-Pro";
+            case "innova shryke": return "Pro,Star,Champion,GStar,Halo Star,Proto Glow,Glow Champion";
+            case "innova lynx": return "DX,Champion,Proto Glow,Glow Champion";
+            case "innova rollo": return "DX,Star,Champion,Proto Glow,Glow Champion";
+            case "innova jay": return "DX,Star,Champion";
+            case "innova gorgon": return "Pro,Star,Champion,GStar,Halo Star";
+            case "innova racer": return "Star,GStar";
+            case "innova charger": return "Star,Champion,GStar,Proto Glow,Glow Champion";
+            case "innova hawkeye": return "Star,Champion,GStar";
+            case "innova valkyrie": return "DX,Pro,Star,Champion,GStar,Halo Star,Proto Glow,Glow Champion";
+            case "innova sidewinder": return "Star,Champion,GStar";
+            case "innova eagle": return "DX,Star,Champion";
+            case "innova thunderbird": return "Pro,Star,Champion,GStar,Halo Star,Metal Flake";
+            case "innova colossus": return "Star,Champion,GStar";
+            case "innova tern": return "Pro,Star,Champion,GStar,Halo Star,Proto Glow,Glow Champion";
+            case "innova katana": return "DX,Pro,Star,Champion,GStar,Metal Flake,Glow Champion";
+            case "innova leopard3": return "Star,Champion,GStar,Proto Glow,Glow Champion";
+            case "innova tl3": return "DX,Star,Champion,GStar,Halo Star,Proto Glow,Glow Champion";
+            case "innova aviar3": return "DX,Star,XT";
+            case "innova pig": return "Pro,R-Pro";
+            case "innova roc3": return "DX,Star,Champion,GStar,Halo Star,Metal Flake";
+            case "innova gator": return "DX,Star,Metal Flake";
+            case "innova manta": return "DX,Star,Champion";
+            case "innova dart": return "DX,Pro,Star,Champion,GStar,XT,R-Pro";
+            case "innova nova": return "XT";
+            case "mvp inertia": return "Neutron,Proton,Plasma,Fission";
+            case "mvp tesla": return "Neutron,Cosmic Neutron,Proton,Plasma,Eclipse,Fission";
+            case "mvp wave": return "Neutron,Cosmic Neutron,Proton,Plasma,Eclipse,Fission";
+            case "mvp deflector": return "Neutron,Proton,Eclipse";
+            case "mvp dimension": return "Neutron,Plasma,Fission";
+            case "mvp control": return "Neutron,Eclipse";
+            case "mvp beam": return "Fission";
+            case "mvp mass": return "Neutron";
+            case "mvp stasis": return "Neutron";
+            case "mvp servo": return "Neutron,Cosmic Neutron,Proton,Plasma,Eclipse,Fission";
+            case "mvp resistor": return "Neutron,Proton,Eclipse";
+            case "mvp inspire": return "Neutron,Proton";
+            case "mvp relay": return "Neutron,Cosmic Neutron";
+            case "mvp crave": return "Eclipse,Neutron,Cosmic Neutron,Proton,Plasma,Fission";
+            case "mvp volt": return "Neutron,Cosmic Neutron,Proton,Plasma,Fission,Electron";
+            case "mvp photon": return "Neutron,Cosmic Neutron,Proton,Plasma,Eclipse,Fission";
+            case "mvp octane": return "Neutron,Proton,Plasma,Fission";
+            case "mvp trail": return "Neutron,Proton,Fission";
+            case "mvp detour": return "Neutron,Eclipse";
+            case "mvp uplink": return "Neutron,Eclipse";
+            case "mvp nomad": return "Plasma,R2,Electron";
+            case "mvp atom": return "Electron,Neutron,Plasma";
+            case "mvp impulse": return "Neutron,Proton,Eclipse,Fission";
+            case "axiom virus": return "Neutron,Cosmic Neutron,Proton,Plasma,Eclipse,Fission";
+            case "axiom hex": return "Eclipse,Neutron,Cosmic Neutron,Proton,Plasma,Fission";
+            case "axiom envy": return "Eclipse,Neutron,Cosmic Neutron,Proton,Plasma,Prism, Fission,Electron";
+            case "axiom insanity": return "R2,Neutron,Cosmic Neutron,Proton,Plasma,Prism,Eclipse,Fission";
+            case "axiom fireball": return "Neutron,Proton,Plasma,Eclipse,Fission";
+            case "axiom rhythm": return "Neutron,Cosmic Neutron,Proton,Plasma,Eclipse,Fission";
+            case "axiom proxy": return "R2,Eclipse,Neutron,Proton,Plasma,Fission,Electron,Cosmic Neutron";
+            case "axiom paradox": return "R2,Neutron";
+            case "axiom pitch": return "R2,Neutron,Eclipse";
+            case "axiom tempo": return "Neutron,Proton,Eclipse,Electron,Cosmic Neutron";
+            case "axiom balance": return "Neutron";
+            case "axiom bokeh": return "Neutron";
+            case "axiom aspect": return "Eclipse";
+            case "axiom pixel": return "Eclipse,Electron,Cosmic Neutron";
+            case "axiom time-lapse": return "Neutron,Fission";
+            case "axiom mayhem": return "Neutron,Proton,Plasma,Fission";
+            case "axiom pyro": return "Neutron,Proton,Prism Proton,Prism Plasma,Fission";
+            case "streamline lift": return "Neutron,Cosmic Neutron,Proton,Eclipse";
+            case "streamline trace": return "Neutron,Cosmic Neutron,Proton,Plasma";
+            case "streamline jet": return "Neutron,Proton";
+            case "streamline drift": return "Neutron,Cosmic Neutron,Proton";
+            case "streamline flare": return "Neutron,Cosmic Neutron";
+            case "streamline pilot": return "Neutron,Cosmic Neutron,Proton,Eclipse,Electron";
+            case "streamline stadium": return "Electron";
+            case "streamline runway": return "Neutron,Cosmic Neutron";
+            case "streamline engine": return "Neutron";
+            case "streamline boost": return "Proton";
+            case "streamline shift": return "Cosmic Neutron,Proton,Plasma";
+            case "streamline turbulence": return "Neutron";
+            case "streamline ascend": return "Neutron";
+            case "streamline echo": return "Neutron,Eclipse,Plasma";
+            case "streamline stabilizer": return "Neutron,Cosmic Neutron,Electron";
+            case "streamline autopilot": return "Electron";
+            case "streamline range": return "Neutron,Cosmic Neutron,Proton,Eclipse";
+            case "streamline parachute": return "Proton,Eclipse";
+            default:
+                String brandList=brandPlastics(brand);
+                if(brandList.isEmpty())brandList=declared==null?"":declared;
+                return brandList.trim().isEmpty()?"Unspecified":brandList;
+        }
+    }
+
+    private String brandPlastics(String brand) {
+        switch(brand.toLowerCase(java.util.Locale.ROOT)) {
+            case "discmania": return "S-Line,Horizon S-Line,Glow S-Line,C-Line,Horizon C-Line,Glow C-Line,Neo,Horizon Neo,Glow Neo,Exo,Horizon Exo,Flex 1,Flex 2,Flex 3,Active Premium,Active Base,Vapor,Lux";
+            case "innova": return "DX,Pro,Star,Champion,GStar,Star Halo,Glow Champion,Proto Glow,Metal Flake,Blizzard Champion,XT,R-Pro,KC Pro,Nexus";
+            case "discraft": return "Z,ESP,Big Z,Jawbreaker,Elite Z,Titanium,Pro-D,Pro-D Glo,X,Cryztal,Cryztal FLX,Fuzion,Recycled ESP,UV Z,Glo,Swirly ESP,Z FLX,Z Lite,Z Glo";
+            case "dynamic discs": return "Lucid,Lucid Air,Lucid Ice,Lucid Moonshine,Fuzion,Fuzion Ice,Prime,Classic,Classic Blend,Classic Soft,Classic Supreme,Emac,Moonshine,Biofuzion,Hybrid,Getaway";
+            case "latitude 64": return "Opto,Opto Air,Opto Ice,Opto X,Gold,Gold Orbit,Zero Hard,Zero Medium,Zero Soft,Retro,Retro Burst,Moonshine,Grip,Frost,Royal Grand";
+            case "westside": return "VIP,VIP Ice,VIP-X,Tournament,Origio,Origio Burst,BT Hard,BT Medium,BT Soft,Moonshine,Elasto";
+            case "mvp": case "axiom": case "streamline": return "Neutron,Cosmic Neutron,Proton,Plasma,Eclipse,Fission,Electron,R2 Neutron,Total Eclipse,Prism Proton,Prism Plasma";
+            case "prodigy": return "300,300 Soft,350G,400,400G,400 Glow,500,500 Spectrum,750,750G,750 Spectrum,200,Air Spectrum,ION";
+            case "kastaplast": return "K1,K1 Soft,K1 Glow,K1 Hard,K2,K3,K3 Glow,Rubber? ,Tri Metallic".replace("Rubber? ,","");
+            case "infinite discs": return "S-Blend,C-Blend,I-Blend,G-Blend,D-Blend,P-Blend,Metal Flake C-Blend,Proto Glow,Swirly";
+            case "rpm discs": return "Atomic,Cosmic,Strata,Strata Glow,Magma,Ra,Wing";
+            case "dga": return "ProLine,Signature Line,SP Line,Platinum,Stone,Blizzard,Swirl,Recycled";
+            case "viking discs": return "Storm,Armor,Rune,Warrior,Ground,Valhalla";
+            case "yikun": return "Tiger,Dragon,Kyoto,Glaze,Phoenix,Tapir";
+            case "mint discs": return "Apex,Nocturnal,Alpha,Eternal,Sublime,Freshmint";
+            default: return "";
+        }
+    }
+
+    private String plasticCharacteristics(String brand,String plastic) {
+        String maker=brand.toLowerCase(java.util.Locale.ROOT);
+        String material=plastic.toLowerCase(java.util.Locale.ROOT);
+        if(maker.contains("discmania")) {
+            if(material.contains("metal flake"))
+                return "Discmania notes Metal Flake C-Line can change flight by mold; no universal rating adjustment is published.";
+            if(material.contains("c-line"))
+                return "Discmania describes C-Line as its most durable and typically most stable blend, retaining its original flight longer.";
+            if(material.contains("d-line"))
+                return "Discmania says D-Line offers grip and cycles into different stabilities as it wears; wear changes flight over time.";
+            if(material.contains("exo"))
+                return "Exo is a baseline plastic; wear can change its flight over time. No universal numeric adjustment is published.";
+            if(material.contains("s-line"))
+                return "Discmania describes S-Line as grippy and durable, with flight changing less after impacts.";
+        }
+        if(maker.contains("innova")) {
+            if(material.contains("champion"))
+                return "Innova describes Champion as its highest-durability blend; its published material guide does not give a universal flight-number offset.";
+            if(material.contains("star"))
+                return "Innova describes Star as combining Champion-like durability with enhanced Pro-like grip; no universal flight-number offset is published.";
+            if(material.equals("dx")||material.contains("dx "))
+                return "Innova describes DX as a grippy, affordable blend; wear can change a disc's flight, but no universal numeric offset is published.";
+            if(material.contains("pro"))
+                return "Innova describes Pro as adding durability and a distinct feel; no universal flight-number offset is published.";
+        }
+        if(maker.contains("mvp")||maker.contains("axiom")||maker.contains("streamline")) {
+            if(material.contains("electron"))
+                return "MVP says Electron gains glide and a more neutral flight as it wears; the effect depends on wear and is not a fixed rating offset.";
+            if(material.contains("eclipse"))
+                return "MVP describes Eclipse as having an alternate flight to premium plastics; it does not publish one numeric adjustment for every mold.";
+            if(material.contains("fission"))
+                return "Fission is a lightweight-core blend; actual weight affects flight, so compare discs at their listed weights.";
+            if(material.contains("proton")||material.contains("neutron")||material.contains("plasma"))
+                return "MVP describes this as a durable premium blend; it does not publish a universal numeric flight adjustment by plastic.";
+        }
+        return "Flight numbers are the mold's published ratings. The manufacturer has not published a universal numeric adjustment for this plastic; weight, wear, and individual runs can still affect flight.";
+    }
+
+    private View discRow(String brand,String name,String plastic,String ratings,String color) {
+        LinearLayout row=new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(10),dp(5),dp(10),dp(5));
+        DiscThumbnail thumbnail=new DiscThumbnail(this,name,color);
+        row.addView(thumbnail,new LinearLayout.LayoutParams(dp(54),dp(40)));
+        TextView label=new TextView(this);
+        label.setText(brand+" "+name+"  "+ratings);
+        label.setTextColor(INK);
+        label.setTextSize(14);
+        label.setSingleLine(true);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        label.setPadding(dp(10),0,0,0);
+        row.addView(label,new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1));
+        row.setContentDescription(brand+" "+name+", "+plastic+", "+ratings);
+        return row;
+    }
+
+    private static class Bag {
+        String name;
+        ArrayList<String> discKeys = new ArrayList<>();
+        Bag(String name) { this.name=name; }
+    }
+
+    private static class CatalogDisc {
+        String brand, name, plastics, color;
+        double speed;
+        double glide;
+        double turn, fade;
+        CatalogDisc(String brand,String name,String plastics,String color,
+                    double speed,double glide,double turn,double fade){
+            this.brand=brand;this.name=name;this.plastics=plastics;this.color=color;
+            this.speed=speed;this.glide=glide;this.turn=turn;this.fade=fade;
+        }
+    }
+
+    @Override public void onCreate(Bundle state) {
+        SharedPreferences savedPrefs=getSharedPreferences(PREFS,Context.MODE_PRIVATE);
+        appearance=savedPrefs.getString("appearance","light");
+        setTheme("light".equals(appearance)
+            ?android.R.style.Theme_Material_Light_NoActionBar
+            :android.R.style.Theme_Material_NoActionBar);
+        super.onCreate(state);
+        prefs=savedPrefs;
+        applyAppearanceColors();
+        installCrashHandler();
+        trackEvent("app_launch");
+        primary=dynamicPrimary();
+        primaryText=dynamicPrimaryText();
+        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(true);
+        if (Build.VERSION.SDK_INT >= 29) {
+            getWindow().setStatusBarContrastEnforced(false);
+            getWindow().setNavigationBarContrastEnforced(false);
+        }
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+        if (Build.VERSION.SDK_INT >= 23) {
+            getWindow().getDecorView().setSystemUiVisibility(
+                "light".equals(appearance)
+                    ?View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                    :0);
+        }
+        loadData();
+        leftHanded=prefs.getBoolean("leftHanded",false);
+        if (bags.isEmpty()) bags.add(new Bag("Main Bag"));
+        buildShell();
+        showPage(state==null?"flight":state.getString("page","flight"));
+        if(state==null)handleIncomingIntent(getIntent());
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIncomingIntent(intent);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putString("page",page);
+        super.onSaveInstanceState(state);
+    }
+
+    private void applyAppearanceColors() {
+        if ("amoled".equals(appearance)) {
+            BG=Color.BLACK;
+            SURFACE=Color.rgb(12,12,12);
+            INK=Color.rgb(245,243,248);
+            MUTED=Color.rgb(169,165,176);
+            SOFT=Color.rgb(30,30,30);
+            GRID=Color.rgb(50,50,50);
+            CENTER_LINE=Color.rgb(82,82,82);
+            MINOR_LINE=Color.rgb(27,27,27);
+        } else if ("dark".equals(appearance)) {
+            BG=Color.rgb(18,18,18);
+            SURFACE=Color.rgb(30,30,30);
+            INK=Color.rgb(245,243,248);
+            MUTED=Color.rgb(177,172,184);
+            SOFT=Color.rgb(48,44,55);
+            GRID=Color.rgb(58,55,64);
+            CENTER_LINE=Color.rgb(103,97,111);
+            MINOR_LINE=Color.rgb(42,39,48);
+        } else {
+            BG=Color.rgb(246,243,249);
+            SURFACE=Color.WHITE;
+            INK=Color.rgb(34,30,42);
+            MUTED=Color.rgb(99,94,106);
+            SOFT=Color.rgb(239,234,244);
+            GRID=Color.rgb(224,220,230);
+            CENTER_LINE=Color.rgb(180,173,190);
+            MINOR_LINE=Color.rgb(237,234,240);
+        }
+    }
+
+    private int dynamicPrimary() {
+        if (Build.VERSION.SDK_INT >= 31) {
+            int id=getResources().getIdentifier("system_accent1_600","color","android");
+            if (id!=0) {
+                try { return getResources().getColor(id); } catch (Exception ignored) {}
+            }
+        }
+        return Color.rgb(103,80,164);
+    }
+
+    private int dynamicPrimaryText() {
+        if ("light".equals(appearance))return primary;
+        if (Build.VERSION.SDK_INT >= 31) {
+            int id=getResources().getIdentifier("system_accent1_200","color","android");
+            if (id!=0) {
+                try { return getResources().getColor(id); } catch (Exception ignored) {}
+            }
+        }
+        return Color.rgb(208,188,255);
+    }
+
+    private void buildShell() {
+        root=new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(BG);
+
+        LinearLayout header=new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(22),dp(40),dp(22),dp(10));
+        LinearLayout brandBlock=new LinearLayout(this);
+        brandBlock.setOrientation(LinearLayout.VERTICAL);
+        TextView brand=new TextView(this);
+        brand.setText("DiscFlight");
+        brand.setTextColor(INK);
+        brand.setTextSize(25);
+        brand.setTypeface(null,1);
+        brandBlock.addView(brand);
+        TextView subtitle=new TextView(this);
+        subtitle.setText("YOUR DISC GOLF TOOLKIT");
+        subtitle.setTextColor(MUTED);
+        subtitle.setTextSize(11);
+        subtitle.setLetterSpacing(0.08f);
+        brandBlock.addView(subtitle);
+        header.addView(brandBlock,new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT,1));
+        TextView appearanceControl=new TextView(this);
+        appearanceControl.setText(appearanceLabel()+"  ▾");
+        appearanceControl.setTextColor(primaryText);
+        appearanceControl.setTextSize(12);
+        appearanceControl.setGravity(Gravity.CENTER);
+        appearanceControl.setPadding(dp(12),dp(9),dp(12),dp(9));
+        appearanceControl.setBackground(round(SOFT,dp(22)));
+        appearanceControl.setOnClickListener(v->chooseAppearance());
+        header.addView(appearanceControl);
+        root.addView(header);
+
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(true);
+        content=new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(18),dp(8),dp(18),dp(24));
+        scroll.addView(content);
+        root.addView(scroll,new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,0,1));
+
+        nav=new LinearLayout(this);
+        nav.setGravity(Gravity.CENTER);
+        nav.setPadding(dp(10),dp(7),dp(10),dp(7));
+        nav.setBackgroundColor(SURFACE);
+        root.addView(nav,new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+        setContentView(root);
+    }
+
+    private void showPage(String next) {
+        page=next;
+        trackEvent("screen_"+next);
+        updateNavigation();
+        if ("collection".equals(next)) showCollection();
+        else if ("bags".equals(next)) showBags();
+        else if ("profile".equals(next)) showProfile();
+        else if ("feedback".equals(next)) showDiagnostics();
+        else showFlight();
+    }
+
+    private void updateNavigation() {
+        nav.removeAllViews();
+        addNav("Flight", "flight");
+        addNav("My discs", "collection");
+        addNav("Bags", "bags");
+        addNav("Profile", "profile");
+        addNav("Feedback", "feedback");
+    }
+
+    private void showProfile() {
+        content.removeAllViews();
+        String player=prefs.getString("player_name","Player");
+        double average=prefs.getFloat("player_average_feet",0);
+        double best=prefs.getFloat("player_best_feet",0);
+        addTitle("Player profile","Your throwing stats, bag overview, and friends.");
+
+        LinearLayout stats=card();
+        stats.addView(cardLabel("PLAYER"));
+        TextView playerName=smallText(player);
+        playerName.setTextColor(INK);
+        playerName.setTextSize(20);
+        playerName.setTypeface(null,1);
+        stats.addView(playerName);
+        String username=prefs.getString("player_username","");
+        stats.addView(smallText(username.isEmpty()?"Username not set":"@"+username));
+        stats.addView(smallText("Average distance   "+formatWeight(average)+" ft"));
+        stats.addView(smallText("Personal best   "+formatWeight(best)+" ft"));
+        stats.addView(smallText("Distance stats are your measured values; chart carry is an estimate based on your saved arm speed and each disc's flight ratings."));
+        Button edit=secondaryButton("Edit profile and stats");
+        edit.setOnClickListener(v->editPlayerProfile());
+        stats.addView(edit,matchWrap(dp(46)));
+        content.addView(stats,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout speedCard=card();
+        int armSpeed=prefs.getInt("player_arm_speed_mph",55);
+        speedCard.addView(cardLabel("PLAYER ARM SPEED"));
+        TextView armSpeedLabel=smallText(armSpeed+" mph");
+        armSpeedLabel.setTextColor(INK);
+        armSpeedLabel.setTextSize(20);
+        armSpeedLabel.setTypeface(null,1);
+        speedCard.addView(armSpeedLabel);
+        SeekBar armSpeedControl=new SeekBar(this);
+        armSpeedControl.setMax(60);
+        armSpeedControl.setProgress(armSpeed-20);
+        speedCard.addView(armSpeedControl,matchWrap(dp(46)));
+        LinearLayout speedRange=new LinearLayout(this);
+        TextView slow=smallText("20 mph");
+        TextView fast=smallText("80 mph");
+        speedRange.addView(slow,new LinearLayout.LayoutParams(0,dp(22),1));
+        fast.setGravity(Gravity.RIGHT);
+        speedRange.addView(fast,new LinearLayout.LayoutParams(0,dp(22),1));
+        speedCard.addView(speedRange);
+        speedCard.addView(smallText("Used consistently for every disc flight chart."));
+        armSpeedControl.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar bar,int progress,boolean fromUser) {
+                if(fromUser)armSpeedLabel.setText((20+progress)+" mph");
+            }
+            public void onStartTrackingTouch(SeekBar bar) {}
+            public void onStopTrackingTouch(SeekBar bar) {
+                int mph=20+bar.getProgress();
+                prefs.edit().putInt("player_arm_speed_mph",mph).apply();
+                trackEvent("arm_speed_change");
+            }
+        });
+        content.addView(speedCard,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout bagCard=card();
+        bagCard.addView(cardLabel("MY BAGS"));
+        if(bags.isEmpty())bagCard.addView(smallText("No bags yet."));
+        for(Bag bag:bags) {
+            ArrayList<Disc> contents=discsInBag(bag);
+            StringBuilder description=new StringBuilder(bag.name).append("  ·  ")
+                .append(contents.size()).append(contents.size()==1?" disc":" discs");
+            for(Disc disc:contents)
+                description.append("\n").append(disc.brand).append(" ").append(disc.name)
+                    .append(" · ").append(disc.plastic).append(" · ").append(disc.flightNumbers());
+            TextView line=smallText(description.toString());
+            line.setPadding(0,dp(5),0,dp(8));
+            bagCard.addView(line);
+        }
+        content.addView(bagCard,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        Button share=primaryButton("Share profile and bags");
+        share.setOnClickListener(v->sharePlayerProfile());
+        content.addView(share,matchWrap(dp(52)));
+
+        LinearLayout friendsCard=card();
+        friendsCard.addView(cardLabel("FRIENDS  ·  "+friends.size()));
+        friendsCard.addView(smallText("Add friends by username. Usernames are looked up among profiles already imported on this device; to add someone new, exchange their profile share first."));
+        Button addFriend=secondaryButton("Add friend by username");
+        addFriend.setOnClickListener(v->promptImportProfile());
+        friendsCard.addView(addFriend,matchWrap(dp(46)));
+        if(friends.isEmpty())friendsCard.addView(smallText("No friend profiles yet."));
+        for(FriendProfile friend:friends) {
+            LinearLayout friendCard=new LinearLayout(this);
+            friendCard.setOrientation(LinearLayout.VERTICAL);
+            friendCard.setPadding(dp(12),dp(10),dp(12),dp(10));
+            friendCard.setBackground(round(SOFT,dp(16)));
+            TextView title=smallText(friend.name);
+            title.setTextColor(INK);
+            title.setTypeface(null,1);
+            friendCard.addView(title);
+            friendCard.addView(smallText("@"+friend.username));
+            friendCard.addView(smallText("Average "+formatWeight(friend.averageFeet)+" ft  ·  Best "+
+                formatWeight(friend.bestFeet)+" ft  ·  Arm speed "+friend.armSpeedMph+" mph"));
+            for(String bag:friend.bags)friendCard.addView(smallText(bag));
+            TextView remove=linkButton("Remove friend");
+            remove.setOnClickListener(v->new AlertDialog.Builder(this)
+                .setTitle("Remove "+friend.name+"?")
+                .setMessage("This removes the saved friend profile from this device.")
+                .setNegativeButton("Cancel",null)
+                .setPositiveButton("Remove",(dialog,which)->{
+                    friends.remove(friend);
+                    saveFriends();
+                    showProfile();
+                }).show());
+            friendCard.addView(remove,matchWrap(dp(42)));
+            LinearLayout.LayoutParams friendParams=matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT);
+            friendParams.topMargin=dp(8);
+            friendsCard.addView(friendCard,friendParams);
+        }
+        content.addView(friendsCard,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    private ArrayList<Disc> discsInBag(Bag bag) {
+        ArrayList<Disc> result=new ArrayList<>();
+        for(Disc disc:discs)if(bag.discKeys.contains(disc.key()))result.add(disc);
+        return result;
+    }
+
+    private void editPlayerProfile() {
+        EditText name=field("Player name");
+        name.setText(prefs.getString("player_name","Player"));
+        EditText username=field("Username (3–20 letters, numbers, underscores)");
+        username.setText(prefs.getString("player_username",""));
+        EditText average=decimalNumberField("Average distance (feet)");
+        average.setText(formatWeight(prefs.getFloat("player_average_feet",0)));
+        EditText best=decimalNumberField("Personal best (feet)");
+        best.setText(formatWeight(prefs.getFloat("player_best_feet",0)));
+        LinearLayout form=new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20),dp(4),dp(20),dp(8));
+        form.addView(name);
+        form.addView(username);
+        form.addView(average);
+        form.addView(best);
+        new AlertDialog.Builder(this).setTitle("Player profile")
+            .setView(form).setNegativeButton("Cancel",null)
+            .setPositiveButton("Save",(dialog,which)->{
+                String playerName=name.getText().toString().trim();
+                String playerUsername=username.getText().toString().trim();
+                double avg=parseProfileDistance(average.getText().toString());
+                double personalBest=parseProfileDistance(best.getText().toString());
+                if(playerName.isEmpty()||!validUsername(playerUsername)||
+                    Double.isNaN(avg)||Double.isNaN(personalBest)) {
+                    toast("Enter a player name, a 3–20 character username, and distances from 0 to 2000 feet.");
+                    return;
+                }
+                if(personalBest>0&&personalBest<avg) {
+                    toast("Personal best should be at least your average distance.");
+                    return;
+                }
+                prefs.edit().putString("player_name",playerName)
+                    .putString("player_username",playerUsername)
+                    .putFloat("player_average_feet",(float)avg)
+                    .putFloat("player_best_feet",(float)personalBest).apply();
+                showProfile();
+            }).show();
+    }
+
+    private boolean validUsername(String username) {
+            return username!=null&&username.matches("[A-Za-z0-9_]{3,20}");
+    }
+
+    private String fallbackUsername(String name) {
+            String username=name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_]","");
+            if(username.length()<3)username="player_"+username;
+            if(username.length()>20)username=username.substring(0,20);
+            return username;
+    }
+
+    private double parseProfileDistance(String value) {
+        try {
+            double distance=Double.parseDouble(value.trim());
+            return Double.isNaN(distance)||Double.isInfinite(distance)||distance<0||distance>2000
+                ?Double.NaN:distance;
+        } catch(NumberFormatException e) {
+            return Double.NaN;
+        }
+    }
+
+    private void sharePlayerProfile() {
+        if(!validUsername(prefs.getString("player_username",""))) {
+            toast("Set a 3–20 character username in your profile before sharing.");
+            return;
+        }
+        try {
+            Intent send=new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_SUBJECT,prefs.getString("player_name","Player")+
+                "'s DiscFlight profile");
+            send.putExtra(Intent.EXTRA_TEXT,profilePayload());
+            startActivity(Intent.createChooser(send,"Share DiscFlight profile"));
+        } catch(org.json.JSONException e) {
+            toast("Couldn't prepare the profile for sharing.");
+        } catch(android.content.ActivityNotFoundException e) {
+            toast("No app is available to share the profile.");
+        }
+    }
+
+    private String profilePayload() throws org.json.JSONException {
+        JSONObject profile=new JSONObject();
+        profile.put("version",1);
+        profile.put("username",prefs.getString("player_username",""));
+        profile.put("name",prefs.getString("player_name","Player"));
+        profile.put("averageFeet",prefs.getFloat("player_average_feet",0));
+        profile.put("bestFeet",prefs.getFloat("player_best_feet",0));
+        profile.put("armSpeedMph",prefs.getInt("player_arm_speed_mph",55));
+        JSONArray sharedBags=new JSONArray();
+        HashSet<String> assigned=new HashSet<>();
+        for(Bag bag:bags) {
+            JSONObject item=new JSONObject();
+            item.put("name",bag.name);
+            JSONArray bagDiscs=new JSONArray();
+            for(Disc disc:discsInBag(bag)) {
+                assigned.add(disc.key());
+                bagDiscs.put(disc.brand+" "+disc.name+" · "+disc.plastic+" · "+
+                    disc.flightNumbers());
+            }
+            item.put("discs",bagDiscs);
+            sharedBags.put(item);
+        }
+        JSONArray unassigned=new JSONArray();
+        for(Disc disc:discs)if(!assigned.contains(disc.key()))
+            unassigned.put(disc.brand+" "+disc.name+" · "+disc.plastic+" · "+disc.flightNumbers());
+        if(unassigned.length()>0) {
+            JSONObject item=new JSONObject();
+            item.put("name","Collection (not assigned to a bag)");
+            item.put("discs",unassigned);
+            sharedBags.put(item);
+        }
+        profile.put("bags",sharedBags);
+        return PROFILE_PREFIX+profile.toString();
+    }
+
+    private void promptImportProfile() {
+        EditText username=field("Friend's username");
+        EditText input=field("Paste their shared profile if not already imported");
+        input.setSingleLine(false);
+        input.setMinLines(3);
+        TextView hint=smallText("Enter the username they set in their profile. If this device has not received their profile yet, ask them to share it and paste the text below. Usernames are not hosted in an online directory.");
+        LinearLayout form=new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20),dp(4),dp(20),dp(8));
+        form.addView(hint);
+        form.addView(username);
+        form.addView(input);
+        new AlertDialog.Builder(this).setTitle("Add friend")
+            .setView(form).setNegativeButton("Cancel",null)
+            .setPositiveButton("Find / add",(dialog,which)->findFriendByUsername(
+                username.getText().toString(),input.getText().toString()))
+            .show();
+    }
+
+    private void findFriendByUsername(String usernameValue,String sharedText) {
+        String username=usernameValue==null?"":usernameValue.trim();
+        if(!validUsername(username)) {
+            toast("Enter a username with 3–20 letters, numbers, or underscores.");
+            return;
+        }
+        if(username.equalsIgnoreCase(prefs.getString("player_username",""))) {
+            toast("That is your own username.");
+            return;
+        }
+        for(FriendProfile friend:friends) {
+            if(friend.username.equalsIgnoreCase(username)) {
+                showFriendComparison(friend);
+                return;
+            }
+        }
+        FriendProfile profile=parseFriendProfile(sharedText);
+        if(profile==null) {
+            toast("No saved profile for @"+username+". Ask them to share their profile and paste it here.");
+            return;
+        }
+        if(!profile.username.equalsIgnoreCase(username)) {
+            toast("The shared profile username doesn't match @"+username+".");
+            return;
+        }
+        saveFriend(profile);
+    }
+
+    private void showFriendComparison(FriendProfile friend) {
+        StringBuilder text=new StringBuilder("Average distance: ")
+            .append(formatWeight(friend.averageFeet)).append(" ft\nPersonal best: ")
+            .append(formatWeight(friend.bestFeet)).append(" ft\nArm speed: ")
+            .append(friend.armSpeedMph).append(" mph\n\n");
+        for(String bag:friend.bags)text.append(bag).append('\n');
+        new AlertDialog.Builder(this).setTitle(friend.name+"  ·  @"+friend.username)
+            .setMessage(text.toString())
+            .setPositiveButton("Done",null)
+            .show();
+    }
+
+    private void handleIncomingIntent(Intent intent) {
+        if(intent==null||!Intent.ACTION_SEND.equals(intent.getAction()))return;
+        CharSequence shared=intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+        if(shared!=null) {
+            String text=shared.toString();
+            content.post(()->offerIncomingProfile(text));
+        }
+    }
+
+    private void offerIncomingProfile(String text) {
+        FriendProfile profile=parseFriendProfile(text);
+        if(profile==null) {
+            toast("That text isn't a valid DiscFlight profile.");
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("Add "+profile.name+" (@"+profile.username+") as a friend?")
+            .setMessage("Average: "+formatWeight(profile.averageFeet)+" ft\nPersonal best: "+
+                formatWeight(profile.bestFeet)+" ft\nArm speed: "+profile.armSpeedMph+
+                " mph\nBags: "+profile.bags.size())
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Add",(dialog,which)->saveFriend(profile))
+            .show();
+    }
+
+    private FriendProfile parseFriendProfile(String text) {
+        if(text==null||!text.startsWith(PROFILE_PREFIX))return null;
+        try {
+            JSONObject profile=new JSONObject(text.substring(PROFILE_PREFIX.length()).trim());
+            if(profile.optInt("version")!=1)return null;
+            String name=profile.optString("name","").trim();
+            String username=profile.optString("username","").trim();
+            double average=parseProfileDistance(Double.toString(profile.optDouble("averageFeet",Double.NaN)));
+            double best=parseProfileDistance(Double.toString(profile.optDouble("bestFeet",Double.NaN)));
+            int armSpeed=profile.optInt("armSpeedMph",55);
+            if(username.isEmpty())username=fallbackUsername(name);
+            if(name.isEmpty()||!validUsername(username)||Double.isNaN(average)||
+                Double.isNaN(best)||armSpeed<20||armSpeed>80)return null;
+            ArrayList<String> sharedBags=new ArrayList<>();
+            JSONArray bags=profile.optJSONArray("bags");
+            if(bags!=null)for(int i=0;i<bags.length();i++) {
+                JSONObject bag=bags.optJSONObject(i);
+                if(bag==null)continue;
+                JSONArray contents=bag.optJSONArray("discs");
+                StringBuilder line=new StringBuilder(bag.optString("name","Bag")).append(": ");
+                if(contents!=null)for(int j=0;j<contents.length();j++) {
+                    if(j>0)line.append(", ");
+                    line.append(contents.optString(j,""));
+                }
+                sharedBags.add(line.toString());
+            }
+            return new FriendProfile(username,name,average,best,armSpeed,sharedBags);
+        } catch(org.json.JSONException e) {
+            return null;
+        }
+    }
+
+    private void saveFriend(FriendProfile profile) {
+        if(profile.username.equalsIgnoreCase(prefs.getString("player_username",""))) {
+            toast("You can't add your own profile as a friend.");
+            return;
+        }
+        for(int i=0;i<friends.size();i++) {
+            if(friends.get(i).username.equalsIgnoreCase(profile.username)) {
+                friends.set(i,profile);
+                saveFriends();
+                showPage("profile");
+                toast("Friend profile updated.");
+                return;
+            }
+        }
+        friends.add(profile);
+        saveFriends();
+        showPage("profile");
+        toast("Friend added.");
+    }
+
+    private void saveFriends() {
+        try {
+            JSONArray profiles=new JSONArray();
+            for(FriendProfile friend:friends) {
+                JSONObject profile=new JSONObject();
+                profile.put("name",friend.name);
+                profile.put("username",friend.username);
+                profile.put("averageFeet",friend.averageFeet);
+                profile.put("bestFeet",friend.bestFeet);
+                profile.put("armSpeedMph",friend.armSpeedMph);
+                JSONArray bags=new JSONArray();
+                for(String bag:friend.bags)bags.put(bag);
+                profile.put("bags",bags);
+                profiles.put(profile);
+            }
+            prefs.edit().putString("friend_profiles",profiles.toString()).apply();
+        } catch(org.json.JSONException e) {
+            toast("Couldn't save friend profiles.");
+        }
+    }
+
+    private void addNav(String label, final String destination) {
+        final boolean selected=page.equals(destination);
+        TextView item=new TextView(this);
+        item.setText(label);
+        item.setGravity(Gravity.CENTER);
+        item.setTextSize(14);
+        item.setTypeface(null,selected?1:0);
+        item.setTextColor(selected?primaryText:MUTED);
+        item.setPadding(dp(8),dp(12),dp(8),dp(12));
+        item.setBackground(round(selected?SOFT:Color.TRANSPARENT,dp(22)));
+        item.setOnClickListener(v->showPage(destination));
+        nav.addView(item,new LinearLayout.LayoutParams(0,dp(48),1));
+    }
+
+    private void installCrashHandler() {
+        if(crashHandlerInstalled)return;
+        crashHandlerInstalled=true;
+        final Context app=getApplicationContext();
+        final Thread.UncaughtExceptionHandler previous=Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((thread,error)->{
+            try(FileOutputStream output=app.openFileOutput(CRASH_FILE,Context.MODE_PRIVATE)) {
+                StringBuilder report=new StringBuilder()
+                    .append("DiscFlight crash report\n")
+                    .append("Time: ").append(System.currentTimeMillis()).append('\n')
+                    .append("Thread: ").append(thread.getName()).append('\n');
+                try {
+                    report.append("Version: ").append(app.getPackageManager()
+                        .getPackageInfo(app.getPackageName(),0).versionName).append('\n');
+                } catch(android.content.pm.PackageManager.NameNotFoundException e) {
+                    report.append("Version: unavailable\n");
+                }
+                appendThrowableFrames(report,error);
+                byte[] bytes=report.toString().getBytes(StandardCharsets.UTF_8);
+                output.write(bytes,0,Math.min(bytes.length,32000));
+            } catch(IOException e) {
+                android.util.Log.e("DiscFlight","Could not save crash report",e);
+            }
+            if(previous!=null)previous.uncaughtException(thread,error);
+            else {
+                android.os.Process.killProcess(android.os.Process.myPid());
+                System.exit(10);
+            }
+        });
+    }
+
+    private void appendThrowableFrames(StringBuilder report,Throwable error) {
+        Throwable current=error;
+        int causes=0;
+        while(current!=null&&causes++<8) {
+            report.append("\n").append(current.getClass().getName()).append('\n');
+            StackTraceElement[] frames=current.getStackTrace();
+            for(int i=0;i<frames.length&&i<80;i++) {
+                report.append("  at ").append(frames[i]).append('\n');
+            }
+            current=current.getCause();
+        }
+    }
+
+    private void trackEvent(String event) {
+        String key="analytics_"+event;
+        int current=prefs.getInt(key,0);
+        prefs.edit().putInt(key,current==Integer.MAX_VALUE?current:current+1).apply();
+    }
+
+    private void showDiagnostics() {
+        content.removeAllViews();
+        addTitle("Feedback & diagnostics","Suggestions and device details help us diagnose issues.");
+        LinearLayout appearanceCard=card();
+        appearanceCard.addView(cardLabel("APPEARANCE"));
+        appearanceCard.addView(smallText("Current: "+appearanceLabel()+
+            ". Choose Light, Dark, or AMOLED black; your choice is saved on this device."));
+        Button appearanceButton=secondaryButton("Change appearance");
+        appearanceButton.setOnClickListener(v->chooseAppearance());
+        appearanceCard.addView(appearanceButton,matchWrap(dp(46)));
+        content.addView(appearanceCard,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout privacy=card();
+        TextView privacyText=smallText("Suggestions, crash details, and feature-use counts stay on this device. Nothing is uploaded automatically. When you choose to share, the report includes device model, Android version, screen details, app version, feature counts, your saved suggestion, and any crash stack trace. It excludes device identifiers and your disc or bag contents.");
+        privacy.addView(privacyText);
+        content.addView(privacy,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout suggestions=card();
+        suggestions.addView(cardLabel("SUGGESTIONS"));
+        suggestions.addView(smallText("Describe what needs fixing on this device, how to reproduce it, and what you expected. It is saved locally until you choose to share."));
+        EditText suggestionInput=field("What should be fixed on this device?");
+        suggestionInput.setSingleLine(false);
+        suggestionInput.setMinLines(4);
+        suggestionInput.setGravity(Gravity.TOP|Gravity.START);
+        suggestionInput.setInputType(InputType.TYPE_CLASS_TEXT|
+            InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        suggestionInput.setText(prefs.getString("user_suggestion",""));
+        suggestions.addView(suggestionInput,matchWrap(dp(120)));
+        Button saveSuggestion=secondaryButton("Save suggestion on this device");
+        saveSuggestion.setOnClickListener(v->{
+            prefs.edit().putString("user_suggestion",
+                suggestionInput.getText().toString().trim()).apply();
+            trackEvent("suggestion_save");
+            toast("Suggestion saved on this device.");
+        });
+        suggestions.addView(saveSuggestion,matchWrap(dp(46)));
+        Button shareSuggestion=primaryButton("Email suggestion + device info");
+        shareSuggestion.setOnClickListener(v->shareSuggestion(suggestionInput.getText().toString()));
+        suggestions.addView(shareSuggestion,matchWrap(dp(50)));
+        content.addView(suggestions,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout deviceCard=card();
+        deviceCard.addView(cardLabel("DEVICE INFORMATION"));
+        deviceCard.addView(smallText(deviceInfo()));
+        content.addView(deviceCard,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout usage=card();
+        usage.addView(cardLabel("FEATURE USE (ON THIS DEVICE)"));
+        Map<String,?> all=prefs.getAll();
+        TreeMap<String,Integer> counts=new TreeMap<>();
+        for(Map.Entry<String,?> entry:all.entrySet()) {
+            if(entry.getKey().startsWith("analytics_")&&entry.getValue() instanceof Integer) {
+                counts.put(entry.getKey().substring("analytics_".length()),(Integer)entry.getValue());
+            }
+        }
+        if(counts.isEmpty())usage.addView(smallText("No usage counts recorded yet."));
+        for(Map.Entry<String,Integer> entry:counts.entrySet()) {
+            TextView line=smallText(entry.getKey().replace('_',' ')+"  ·  "+entry.getValue());
+            line.setPadding(0,dp(5),0,dp(5));
+            usage.addView(line);
+        }
+        content.addView(usage,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        File crash=new File(getFilesDir(),CRASH_FILE);
+        LinearLayout crashCard=card();
+        crashCard.addView(cardLabel("CRASH REPORT"));
+        crashCard.addView(smallText(crash.exists()
+            ?"A recent app crash was saved locally. Share diagnostics to include its stack trace."
+            :"No saved crash report. The app will save a report here if it closes after an uncaught error."));
+        content.addView(crashCard,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        Button share=primaryButton("Email diagnostics");
+        share.setOnClickListener(v->shareDiagnostics());
+        content.addView(share,matchWrap(dp(52)));
+        Button clear=secondaryButton("Clear local diagnostics");
+        clear.setOnClickListener(v->new AlertDialog.Builder(this)
+            .setTitle("Clear diagnostics?")
+            .setMessage("This deletes saved crash details and feature-use counts from this device.")
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Clear",(dialog,which)->{
+                SharedPreferences.Editor editor=prefs.edit();
+                for(String key:prefs.getAll().keySet()) {
+                    if(key.startsWith("analytics_"))editor.remove(key);
+                }
+                editor.apply();
+                if(crash.exists()&&!crash.delete()) {
+                    toast("Could not delete the saved crash report.");
+                    return;
+                }
+                toast("Local diagnostics cleared.");
+                showDiagnostics();
+            }).show());
+        LinearLayout.LayoutParams clearParams=matchWrap(dp(48));
+        clearParams.topMargin=dp(8);
+        content.addView(clear,clearParams);
+    }
+
+    private String appearanceLabel() {
+        if("amoled".equals(appearance))return "AMOLED black";
+        if("dark".equals(appearance))return "Dark";
+        return "Light";
+    }
+
+    private void chooseAppearance() {
+        String[] choices={"Light","Dark","AMOLED black"};
+        String[] keys={"light","dark","amoled"};
+        int selected=0;
+        for(int i=0;i<keys.length;i++)if(keys[i].equals(appearance))selected=i;
+        new AlertDialog.Builder(this)
+            .setTitle("Choose appearance")
+            .setSingleChoiceItems(choices,selected,(dialog,which)->{
+                appearance=keys[which];
+                prefs.edit().putString("appearance",appearance).apply();
+                trackEvent("appearance_change");
+                dialog.dismiss();
+                recreate();
+            })
+            .setNegativeButton("Cancel",null)
+            .show();
+    }
+
+    private static final String FEEDBACK_EMAIL="kingjamesnik@tutamail.com";
+
+    private void sendFeedbackEmail(String subject,String body) {
+        Intent send=new Intent(Intent.ACTION_SENDTO,android.net.Uri.parse("mailto:"));
+        send.putExtra(Intent.EXTRA_EMAIL,new String[]{FEEDBACK_EMAIL});
+        send.putExtra(Intent.EXTRA_SUBJECT,subject);
+        send.putExtra(Intent.EXTRA_TEXT,body);
+        startActivity(send);
+    }
+
+    private void shareDiagnostics() {
+        try {
+            sendFeedbackEmail("DiscFlight diagnostics",diagnosticsReport());
+        } catch(android.content.ActivityNotFoundException e) {
+            toast("No email app is available to send diagnostics.");
+        }
+    }
+
+    private void shareSuggestion(String suggestion) {
+        String text=suggestion==null?"":suggestion.trim();
+        if(text.isEmpty()) {
+            toast("Write a suggestion before sharing it.");
+            return;
+        }
+        try {
+            sendFeedbackEmail("DiscFlight suggestion","DiscFlight suggestion\n\n"+text+
+                "\n\n"+deviceInfo());
+            prefs.edit().putString("user_suggestion",text).apply();
+            trackEvent("suggestion_share");
+        } catch(android.content.ActivityNotFoundException e) {
+            toast("No email app is available to send the suggestion.");
+        }
+    }
+
+    private String deviceInfo() {
+        String model=(Build.MANUFACTURER+" "+Build.MODEL).trim();
+        if(model.isEmpty())model="Unknown device";
+        android.util.DisplayMetrics metrics=getResources().getDisplayMetrics();
+        int width=metrics.widthPixels,height=metrics.heightPixels;
+        int densityDpi=metrics.densityDpi;
+        String appVersion="unavailable";
+        long versionCode=-1;
+        try {
+            android.content.pm.PackageInfo info=getPackageManager().getPackageInfo(getPackageName(),0);
+            appVersion=info.versionName==null?"unknown":info.versionName;
+            if(Build.VERSION.SDK_INT>=28)versionCode=info.getLongVersionCode();
+            else versionCode=info.versionCode;
+        } catch(android.content.pm.PackageManager.NameNotFoundException e) {
+            android.util.Log.e("DiscFlight","Could not read app version",e);
+        }
+        return "Device: "+model+"\nManufacturer: "+Build.MANUFACTURER+
+            "\nAndroid: "+Build.VERSION.RELEASE+" (API "+Build.VERSION.SDK_INT+")"+
+            "\nScreen: "+width+" x "+height+" px, "+densityDpi+" dpi"+
+            "\nABIs: "+joinAbis()+"\nDiscFlight: "+appVersion+
+            " (versionCode "+versionCode+")";
+    }
+
+    private String joinAbis() {
+        if(Build.SUPPORTED_ABIS==null||Build.SUPPORTED_ABIS.length==0)return "unknown";
+        StringBuilder abis=new StringBuilder();
+        for(String abi:Build.SUPPORTED_ABIS) {
+            if(abis.length()>0)abis.append(", ");
+            abis.append(abi);
+        }
+        return abis.toString();
+    }
+
+    private String diagnosticsReport() {
+        StringBuilder report=new StringBuilder("DiscFlight diagnostics\n")
+            .append(deviceInfo()).append('\n');
+        String suggestion=prefs.getString("user_suggestion","").trim();
+        if(!suggestion.isEmpty())
+            report.append("\nUser suggestion\n").append(suggestion).append('\n');
+        report.append("\nFeature-use counts (local aggregate only)\n");
+        TreeMap<String,Integer> counts=new TreeMap<>();
+        for(Map.Entry<String,?> entry:prefs.getAll().entrySet()) {
+            if(entry.getKey().startsWith("analytics_")&&entry.getValue() instanceof Integer) {
+                counts.put(entry.getKey().substring("analytics_".length()),(Integer)entry.getValue());
+            }
+        }
+        for(Map.Entry<String,Integer> entry:counts.entrySet()) {
+            report.append(entry.getKey()).append(": ").append(entry.getValue()).append('\n');
+        }
+        File crash=new File(getFilesDir(),CRASH_FILE);
+        if(crash.exists()) {
+            report.append("\nMost recent crash report\n");
+            try(java.io.FileInputStream input=openFileInput(CRASH_FILE)) {
+                byte[] buffer=new byte[32000];
+                int length=input.read(buffer);
+                if(length>0)report.append(new String(buffer,0,length,StandardCharsets.UTF_8));
+            } catch(IOException e) {
+                report.append("Could not read the saved crash report.\n");
+            }
+        }
+        return report.toString();
+    }
+
+    private void showFlight() {
+        content.removeAllViews();
+        addTitle("Flight path","See an illustrative path at different arm speeds.");
+        if (discs.isEmpty()) {
+            addCardHeader("Start your collection");
+            addBody("Add a disc to see its flight path, flight numbers, and estimated carry.");
+            Button add=primaryButton("Add your first disc");
+            add.setOnClickListener(v->showAddDiscDialog());
+            content.addView(add,matchWrap(dp(52)));
+            return;
+        }
+
+        final ArrayList<Disc> choices=discsInCurrentBag();
+        if (choices.isEmpty()) {
+            addCardHeader("Your "+currentBag+" bag is empty");
+            addBody("Add discs to this bag or switch to My discs to explore your collection.");
+            Button add=primaryButton("Add discs to this bag");
+            add.setOnClickListener(v->showPage("bags"));
+            content.addView(add,matchWrap(dp(52)));
+            TextView all=linkButton("View all discs");
+            all.setOnClickListener(v->showPage("collection"));
+            content.addView(all,matchWrap(dp(46)));
+            return;
+        }
+
+        final LinearLayout selectorCard=card();
+        selectorCard.addView(cardLabel("ACTIVE BAG"));
+        Spinner bagSpinner=new Spinner(this);
+        ArrayAdapter<String> bagAdapter=new ArrayAdapter<>(this,
+            android.R.layout.simple_spinner_item,bagNames());
+        bagAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        bagSpinner.setAdapter(bagAdapter);
+        int activeIndex=bagNames().indexOf(currentBag);
+        bagSpinner.setSelection(Math.max(0,activeIndex));
+        selectorCard.addView(bagSpinner,matchWrap(dp(46)));
+        selectorCard.addView(cardLabel("DISC"));
+        final Spinner discSpinner=new Spinner(this);
+        ArrayAdapter<Disc> discAdapter=new ArrayAdapter<Disc>(this,
+            android.R.layout.simple_spinner_item,choices) {
+            @Override public View getView(int position,View convertView,ViewGroup parent) {
+                Disc d=getItem(position);
+                return discRow(d.brand,d.name,d.plastic,d.flightNumbers(),d.color);
+            }
+            @Override public View getDropDownView(int position,View convertView,ViewGroup parent) {
+                Disc d=getItem(position);
+                return discRow(d.brand,d.name,d.plastic,d.flightNumbers(),d.color);
+            }
+        };
+        discAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        discSpinner.setAdapter(discAdapter);
+        selectorCard.addView(discSpinner,matchWrap(dp(46)));
+        selectorCard.addView(cardLabel("THROWING HAND"));
+        final Spinner handSpinner=new Spinner(this);
+        ArrayAdapter<String> handAdapter=new ArrayAdapter<>(this,
+            android.R.layout.simple_spinner_item,
+            new String[]{"Right-hand backhand","Left-hand backhand"});
+        handAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        handSpinner.setAdapter(handAdapter);
+        handSpinner.setSelection(leftHanded?1:0);
+        selectorCard.addView(handSpinner,matchWrap(dp(46)));
+        content.addView(selectorCard,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        final FlightView graph=new FlightView(this);
+        graph.setBackground(round(SURFACE,dp(24)));
+        LinearLayout.LayoutParams graphParams=matchWrap(dp(225));
+        graphParams.topMargin=dp(14);
+        content.addView(graph,graphParams);
+        TextView graphKey=smallText("Open marker = turn • filled marker = fade and finish");
+        graphKey.setPadding(dp(6),dp(4),dp(6),dp(6));
+        content.addView(graphKey);
+        final TextView comparisonLegend=smallText("");
+        comparisonLegend.setVisibility(View.GONE);
+        comparisonLegend.setPadding(dp(6),dp(2),dp(6),dp(8));
+        content.addView(comparisonLegend);
+
+        Button compare=secondaryButton("Compare flights");
+        compare.setOnClickListener(v->{trackEvent("compare_open");showCompareDialog();});
+        LinearLayout.LayoutParams compareParams=matchWrap(dp(48));
+        compareParams.bottomMargin=dp(12);
+        content.addView(compare,compareParams);
+
+        final LinearLayout speedCard=card();
+        speedCard.addView(cardLabel("PLAYER ARM SPEED"));
+        final TextView speedLabel=new TextView(this);
+        speedLabel.setTextColor(INK);
+        speedLabel.setTextSize(18);
+        speedLabel.setTypeface(null,1);
+        speedLabel.setText(prefs.getInt("player_arm_speed_mph",55)+" mph");
+        speedCard.addView(speedLabel);
+        TextView speedHelp=smallText("Set once in Profile; used for every disc.");
+        speedCard.addView(speedHelp);
+        TextView editSpeed=linkButton("Change player arm speed");
+        editSpeed.setOnClickListener(v->showPage("profile"));
+        speedCard.addView(editSpeed,matchWrap(dp(38)));
+        content.addView(speedCard,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout numbers=card();
+        TextView numbersHead=cardLabel("FLIGHT NUMBERS");
+        numbers.addView(numbersHead);
+        TextView numbersValue=new TextView(this);
+        numbersValue.setTextColor(INK);
+        numbersValue.setTextSize(20);
+        numbersValue.setTypeface(null,1);
+        numbers.addView(numbersValue);
+        TextView estimate=new TextView(this);
+        estimate.setTextColor(MUTED);
+        estimate.setTextSize(14);
+        estimate.setPadding(0,dp(7),0,0);
+        numbers.addView(estimate);
+        TextView plasticNote=smallText("");
+        plasticNote.setPadding(0,dp(8),0,0);
+        numbers.addView(plasticNote);
+        content.addView(numbers,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        final Runnable update=new Runnable() {
+            public void run() {
+                if (choices.isEmpty()) return;
+                Disc d=choices.get(Math.max(0,Math.min(discSpinner.getSelectedItemPosition(),choices.size()-1)));
+                int mph=prefs.getInt("player_arm_speed_mph",55);
+                plasticNote.setText(plasticCharacteristics(d.brand,d.plastic));
+                ArrayList<Disc> flightDiscs=comparisonDiscs();
+                if(flightDiscs.isEmpty())flightDiscs.add(d);
+                graph.setDiscs(flightDiscs,mph,leftHanded);
+                speedLabel.setText(mph+" mph");
+                if(compareAll||!comparisonKeys.isEmpty()) {
+                    numbersHead.setText("COMPARISON");
+                    StringBuilder lines=new StringBuilder();
+                    SpannableStringBuilder legend=new SpannableStringBuilder();
+                    for(int i=0;i<flightDiscs.size();i++) {
+                        Disc item=flightDiscs.get(i);
+                        if(lines.length()>0)lines.append("\n");
+                        lines.append(item.name).append("  ·  ")
+                            .append(item.flightNumbers()).append("  ·  ")
+                            .append(estimateFeet(item,mph)).append(" ft");
+                        if(legend.length()>0)legend.append("\n");
+                        int start=legend.length();
+                        legend.append("● ");
+                        legend.setSpan(new ForegroundColorSpan(comparisonColor(i)),
+                            start,legend.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        legend.append(item.name).append("  ·  T ").append(formatFlightValue(item.turn))
+                            .append(" / F ").append(formatFlightValue(item.fade)).append("  ·  ")
+                            .append(Integer.toString(estimateFeet(item,mph))).append(" ft");
+                    }
+                    numbersValue.setText(lines.toString());
+                    estimate.setText("Estimated carry at "+mph+" mph");
+                    comparisonLegend.setText(legend);
+                    comparisonLegend.setVisibility(View.VISIBLE);
+                    compare.setText(compareAll?"Comparing all discs":"Comparing "+flightDiscs.size()+" discs");
+                } else {
+                    numbersHead.setText("FLIGHT NUMBERS");
+                    numbersValue.setText(d.flightNumbers());
+                    estimate.setText("Illustrative carry  •  "+estimateFeet(d,mph)+" ft  ·  "+
+                        estimatedFinish(d,mph,leftHanded));
+                    comparisonLegend.setVisibility(View.GONE);
+                    compare.setText("Compare flights");
+                }
+            }
+        };
+        discSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(AdapterView<?> p,View v,int pos,long id) { update.run(); }
+            public void onNothingSelected(AdapterView<?> p) {}
+        });
+        handSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(AdapterView<?> p,View v,int pos,long id) {
+                boolean selectedLeft=pos==1;
+                if(selectedLeft!=leftHanded) {
+                    leftHanded=selectedLeft;
+                    prefs.edit().putBoolean("leftHanded",leftHanded).apply();
+                    update.run();
+                }
+            }
+            public void onNothingSelected(AdapterView<?> p) {}
+        });
+        bagSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(AdapterView<?> p,View v,int pos,long id) {
+                String chosen=(String)p.getItemAtPosition(pos);
+                if (!chosen.equals(currentBag)) {
+                    trackEvent("bag_switch");
+                    currentBag=chosen; saveData(); showFlight();
+                }
+            }
+            public void onNothingSelected(AdapterView<?> p) {}
+        });
+        update.run();
+        TextView note=smallText("Illustrative top-down "+(leftHanded?"LHBH":"RHBH")+" path. Turn and fade are shown as estimated lateral feet, not measured flight data. Real flights vary with wind, release angle, spin, and disc condition.");
+        note.setPadding(dp(4),dp(12),dp(4),dp(8));
+        content.addView(note);
+    }
+
+    private ArrayList<Disc> comparisonDiscs() {
+        ArrayList<Disc> result=new ArrayList<>();
+        if(compareAll) result.addAll(discs);
+        else if(!comparisonKeys.isEmpty())
+            for(Disc d:discs)if(comparisonKeys.contains(d.key()))result.add(d);
+        return result;
+    }
+
+    private int comparisonColor(int index) {
+        int[] palette={Color.rgb(103,80,164),Color.rgb(0,121,107),Color.rgb(198,74,85),
+            Color.rgb(38,113,176),Color.rgb(213,126,37),Color.rgb(120,126,49)};
+        return palette[index%palette.length];
+    }
+
+    private void showCompareDialog() {
+        final String[] names=new String[discs.size()];
+        final boolean[] checked=new boolean[discs.size()];
+        for(int i=0;i<discs.size();i++) {
+            Disc d=discs.get(i);
+            names[i]=d.brand+" "+d.name+"  ("+d.flightNumbers()+")";
+            checked[i]=compareAll||comparisonKeys.contains(d.key());
+        }
+        AlertDialog dialog=new AlertDialog.Builder(this)
+            .setTitle("Compare disc flights")
+            .setMultiChoiceItems(names,checked,(d,which,isChecked)->checked[which]=isChecked)
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Compare selected",(d,w)->{
+                comparisonKeys.clear();
+                for(int i=0;i<discs.size();i++)if(checked[i])comparisonKeys.add(discs.get(i).key());
+                compareAll=false;
+                showFlight();
+            })
+            .setNeutralButton("Compare all",(d,w)->{
+                comparisonKeys.clear();compareAll=true;showFlight();
+            }).create();
+        dialog.show();
+    }
+
+    private int estimateFeet(Disc d,int mph) {
+        double power=armSpeedRatio(d,mph);
+        double base=54+d.speed*14+d.glide*11;
+        if(d.speed>=11) base+=18;
+        double stability=d.turn*(-2.5)+d.fade*2.0;
+        double weightEffect=Math.max(.90,Math.min(1.02,1.05-d.weight/3500.0));
+        int feet=(int)Math.round((base+stability)*Math.pow(power,1.18)*weightEffect);
+        return Math.max(55,feet);
+    }
+
+    private int estimateLateralFeet(Disc d,int mph) {
+        double power=armSpeedRatio(d,mph);
+        double turnFeet=-d.turn*Math.pow(power,1.2)*6.5;
+        double fadeFeet=d.fade*Math.max(.65,1.10-power*.25)*10;
+        return (int)Math.round(turnFeet-fadeFeet);
+    }
+
+    private double armSpeedRatio(Disc disc,int mph) {
+        double recommendedMph=disc.speed*3+27;
+        return Math.max(.20,Math.min(1.35,mph/recommendedMph));
+    }
+
+    private String estimatedFinish(Disc d,int mph,boolean leftHandedThrow) {
+        int offset=estimateLateralFeet(d,mph)*(leftHandedThrow?-1:1);
+        if(offset==0)return "finishes near center";
+        return "finishes "+Math.abs(offset)+" ft "+(offset>0?"right":"left");
+    }
+
+    private ArrayList<CatalogDisc> catalog() {
+        ArrayList<CatalogDisc> c=new ArrayList<>();
+        c.add(new CatalogDisc("Innova","Destroyer","Star,Champion,GStar","Orange",12,5,-1,3));
+        c.add(new CatalogDisc("Innova","Leopard","DX,Champion,Star","Blue",6,5,-2,1));
+        c.add(new CatalogDisc("Innova","Roadrunner","DX,Champion,Star","Yellow",9,5,-4,1));
+        c.add(new CatalogDisc("Innova","Teebird","DX,Champion,Star,GStar","Yellow",7,5,0,2));
+        c.add(new CatalogDisc("Innova","Firebird","DX,Champion,Star","Red",9,3,0,4));
+        c.add(new CatalogDisc("Innova","Roc","DX,Champion,Star","Green",4,4,0,3));
+        c.add(new CatalogDisc("Innova","Mako3","DX,Champion,Star","Blue",5,5,0,0));
+        c.add(new CatalogDisc("Innova","Aviar","DX,Champion,Star","Yellow",2,3,0,1));
+        c.add(new CatalogDisc("Innova","Shryke","Star,Champion,GStar","Blue",13,6,-2,2));
+        c.add(new CatalogDisc("Innova","Lynx","Proto Glow DX,Glow Champion","Green",7,6,-2,1));
+        c.add(new CatalogDisc("Innova","Rollo","Star,Champion,DX","Pink",5,6,-4,1));
+        c.add(new CatalogDisc("Innova","Jay","Star,Champion,DX","Blue",5,5,0,1));
+        c.add(new CatalogDisc("Innova","Gorgon","Star,Champion,GStar,Pro","Purple",10,6,-2,1));
+        c.add(new CatalogDisc("Innova","Racer","Star,GStar","Blue",12,5,-1,3));
+        c.add(new CatalogDisc("Innova","Charger","Star,GStar,Proto Glow Champion","Orange",13,5,-1,2));
+        c.add(new CatalogDisc("Innova","Hawkeye","Star,Champion,GStar","Green",7,5,-1,1));
+        c.add(new CatalogDisc("Discraft","Zone","Z,ESP,Titanium","Blue",4,3,0,3));
+        c.add(new CatalogDisc("Discraft","Buzzz","Z,ESP,Titanium,Buzzz SS","Green",5,4,-1,1));
+        c.add(new CatalogDisc("Discraft","Buzzz SS","Z,ESP","Yellow",5,4,-2,1));
+        c.add(new CatalogDisc("Discraft","Comet","Z,ESP","Green",4,5,-2,1));
+        c.add(new CatalogDisc("Discraft","Nuke","Z,ESP,Titanium","Orange",13,5,-1,3));
+        c.add(new CatalogDisc("Discraft","Crank","Z,ESP","Red",13,5,-2,2));
+        c.add(new CatalogDisc("Discraft","Force","Z,ESP","Red",12,5,0,3));
+        c.add(new CatalogDisc("Discraft","Meteor","Z,ESP","Blue",5,5,-3,1));
+        c.add(new CatalogDisc("Discraft","Wasp","Z,ESP","Yellow",5,3,0,2));
+        c.add(new CatalogDisc("Discmania","PD","C-Line,Neo,Evolution","Orange",10,4,0,3));
+        c.add(new CatalogDisc("Discmania","PD2","C-Line,Neo,Evolution","Red",12,4,0,4));
+        c.add(new CatalogDisc("Discmania","MD3","C-Line,Neo,Evolution","Green",5,5,0,1));
+        c.add(new CatalogDisc("Discmania","FD","C-Line,Neo,Evolution","Blue",7,6,0,1));
+        c.add(new CatalogDisc("Discmania","P2","C-Line,Neo,Exo","White",2,3,0,1));
+        c.add(new CatalogDisc("Dynamic Discs","Truth","Lucid,Prime,Classic","Blue",5,5,-1,1));
+        c.add(new CatalogDisc("Dynamic Discs","Escape","Lucid,Gold","Green",9,5,-1,2));
+        c.add(new CatalogDisc("Dynamic Discs","Deputy","Lucid,Prime","Red",4,3,0,2));
+        c.add(new CatalogDisc("Dynamic Discs","Trespass","Lucid,Gold","Red",12,5,-1,3));
+        c.add(new CatalogDisc("Dynamic Discs","EMac Truth","Moonshine,Lucid","Purple",5,5,0,2));
+        c.add(new CatalogDisc("Dynamic Discs","Judge","Prime,Classic","White",2,4,0,1));
+        c.add(new CatalogDisc("Latitude 64","River","Gold,Opto,Retro","Blue",7,7,-1,1));
+        c.add(new CatalogDisc("Latitude 64","Saint","Gold,Opto,Retro","Green",7,5,-1,1));
+        c.add(new CatalogDisc("Latitude 64","Ballista","Gold,Opto","Red",14,4,0,3));
+        c.add(new CatalogDisc("Latitude 64","Glory","Gold,Opto","Purple",13,6,-1,2));
+        c.add(new CatalogDisc("Latitude 64","Pure","Zero Soft,Zero Medium,Zero Hard,Zero SuperSoft,ChainGrip","White",3,3,-1,1));
+        c.add(new CatalogDisc("MVP","Inertia","Neutron,Fission,Plasma","Blue",9,5,-2,2));
+        c.add(new CatalogDisc("MVP","Tesla","Neutron,Fission,Plasma","Red",9,5,-1,2));
+        c.add(new CatalogDisc("MVP","Wave","Neutron,Fission,Plasma","Blue",11,5,-2,2));
+        c.add(new CatalogDisc("MVP","Deflector","Neutron,Fission","Purple",5,3,-1,3));
+        c.add(new CatalogDisc("Axiom","Virus","Neutron,Proton,Fission","Green",9,5,-3,1));
+        c.add(new CatalogDisc("Axiom","Hex","Neutron,Proton,Fission","Purple",5,5,-1,1));
+        c.add(new CatalogDisc("Axiom","Envy","Neutron,Proton,Eclipse","Purple",3,3,0,2));
+        c.add(new CatalogDisc("Prodigy","H3 V2","300,400,500,750","Orange",10,5,-1,2));
+        c.add(new CatalogDisc("Prodigy","PA3","300,400,500,750","Blue",3,4,0,1));
+        c.add(new CatalogDisc("Prodigy","F7","300,400,500,750","Red",7,5,-1,2));
+        c.add(new CatalogDisc("Thought Space","Athletics","Aura,Ethos,Synapse","Blue",9,5,-1,2));
+        c.add(new CatalogDisc("Thought Space","Mana","Aura,Ethos","Purple",4,3,0,3));
+        c.add(new CatalogDisc("Kastaplast","K1 Berg","K1,K3","Green",1,1,0,2));
+        c.add(new CatalogDisc("Kastaplast","K1 Reko","K1,K3","Blue",3,3,0,1));
+        c.add(new CatalogDisc("Kastaplast","K1 Grym","K1,K3","Purple",13,5,-2,2));
+        c.add(new CatalogDisc("Westside","Warship","VIP,Gold,Elasto","Green",7,6,0,1));
+        c.add(new CatalogDisc("Westside","Swords","VIP,Gold","Yellow",9,5,-1,2));
+        c.add(new CatalogDisc("Westside","Boat","BT Medium,BT Hard","Red",13,5,-1,3));
+        c.add(new CatalogDisc("Gateway","Wizard","SS,Diamond,Honey","Blue",2,2,0,2));
+        c.add(new CatalogDisc("Clash","Steady","Steady,Wild,Popcorn","Orange",4,4,0,2));
+        c.add(new CatalogDisc("Lone Star","Texas","Bravo,Glow","Red",13,5,-2,2));
+        addCatalog(c,"Discmania","S-Line,C-Line,Neo,Exo,Flex 1,Flex 2",
+            "Cloud Breaker|Orange|13|5|-1|3",
+            "DD3|Blue|12|5|-1|3",
+            "DD1|Purple|11|5|-1|2",
+            "Paradigm|Red|12|6|-1|2",
+            "Enigma|Green|12|5|-1|2",
+            "Mentor|Blue|11|5|-2|2",
+            "Astronaut|Yellow|12|6|-4|1",
+            "Majesty|Orange|13|5|-2|2",
+            "Vanguard|Purple|9|5|0|2",
+            "CD1|Blue|9|5|-1|2",
+            "CD2|Red|9|5|-1|2",
+            "TD|Green|10|5|-2|1",
+            "FD1|Yellow|7|4|0|2",
+            "FD2|Orange|7|4|0|3",
+            "FD3|Red|9|4|0|3",
+            "FD4|Purple|9|4|0|3",
+            "DD4|Orange|13|5|-1|3",
+            "Essence|Purple|8|6|-2|1",
+            "Instinct|Blue|7|5|0|2",
+            "Function|Pink|8|6|-4|1",
+            "Maestro|Yellow|4|3|0|2",
+            "Origin|Blue|5|5|-1|1",
+            "MD1|White|5|6|0|0",
+            "MD2|Green|4|5|0|2",
+            "MD4|Red|5|4|0|3",
+            "Method|Purple|5|5|0|3",
+            "Tactic|Blue|4|2|0|3",
+            "Mutant|Orange|5|3|0|4",
+            "Drop|Blue|4|3|0|4",
+            "Spore|Pink|1|7|0|0",
+            "Logic|Pink|3|3|0|1",
+            "Link|Blue|2|3|0|1",
+            "P1|White|2|3|0|0",
+            "P3|Red|3|2|0|1",
+            "Rainmaker|Purple|2|3|0|1");
+        addCatalog(c,"Innova","Star,Champion,DX,GStar,Pro",
+            "Wraith|Red|11|5|-1|3","Valkyrie|Blue|9|4|-2|2",
+            "Sidewinder|Orange|9|5|-3|1","Eagle|Green|7|4|-1|3",
+            "Gorgon|Purple|10|6|-2|1","Racer|Blue|12|5|0|3",
+            "Jungle|Yellow|7|5|-1|2","Thunderbird|Blue|9|5|0|2",
+            "Colossus|Purple|14|5|-1|3","Tern|Orange|12|6|-3|2",
+            "Mamba|Pink|11|6|-5|1","Katana|Red|13|5|-3|3",
+            "Leopard3|Green|7|5|-2|1","TL3|Blue|8|4|0|1",
+            "Aviar3|White|3|2|0|2","Pig|Pink|3|1|0|3",
+            "Roc3|Orange|5|4|0|3","Gator|Green|5|2|0|4",
+            "Manta|Blue|5|5|-2|1","Wolf|Yellow|4|3|-3|1",
+            "Dart|White|3|4|0|0","Nova|White|2|3|0|0");
+        addCatalog(c,"Discraft","Z,ESP,Big Z,Jawbreaker",
+            "Undertaker|Blue|9|5|-1|2","Anax|Purple|10|6|0|3",
+            "Heat|Yellow|9|6|-3|1","Hades|Blue|12|6|-3|2",
+            "Zeus|Orange|12|5|-1|3","Luna|White|3|3|0|3",
+            "Roach|Pink|2|4|0|1","Challenger|Red|2|3|0|2",
+            "Raptor|Green|9|4|0|3","Passion|Yellow|8|5|-1|1",
+            "Sting|Orange|7|5|-2|1","Scorch|Red|11|6|-2|2",
+            "Venom|Purple|12|5|0|3","Heatwave|Blue|8|6|-3|1",
+            "Leprechaun|Green|5|4|-1|1","Sol|Pink|4|5|-3|0",
+            "Kratos|White|3|3|0|3");
+        addCatalog(c,"Dynamic Discs","Lucid,Prime,Classic,Emac",
+            "Felon|Red|9|3|0|4","Maverick|Blue|7|4|-1|2",
+            "Getaway|Orange|9|5|-0.5|3","Justice|Purple|5|1|0|4",
+            "Fugitive|Green|5|5|-1|1","Warden|White|2|4|0|0",
+            "Vandal|Yellow|9|5|-1|2","Sheriff|Red|13|5|-1|2",
+            "Raider|Blue|13|5|-0.5|3","Captain|Purple|13|5|-2|2",
+            "Verdict|Orange|5|4|0|3");
+        addCatalog(c,"Latitude 64","Opto,Gold,Zero,Retro",
+            "Diamond|Pink|8|6|-3|1","Maul|Blue|7|7|-2|1",
+            "Explorer|Yellow|7|5|0|2","Honor|Purple|9|5|0|2",
+            "Grace|Red|11|6|-1|2","Rive|Orange|13|5|0|3",
+            "Fury|Green|9|6|-2|2","Jade|Pink|9|6|-2|1",
+            "Fuse|Blue|5|6|-1|0","Claymore|Orange|5|5|-1|1",
+            "Anchor|Red|5|4|0|3","Sapphire|Blue|10|6|-2|2");
+        c.add(new CatalogDisc("Latitude 64","Peak","ChainGrip,Zero SuperSoft","Green",3,3,0,1));
+        c.add(new CatalogDisc("Latitude 64","Sinus","Zero Medium Moonshine,Zero SuperSoft","White",2,2,0,2));
+        addCatalog(c,"Westside","VIP,VIP-X,Origio,BT",
+            "Underworld|Pink|7|6|-3|1","Hatchet|Orange|9|6|-2|1",
+            "Stag|Green|8|6|-1|2","Bear|Brown|8|6|0|3",
+            "Pine|Green|5|5|0|2","Warrior|Blue|5|5|0|2",
+            "Harp|Red|4|3|0|3","Tursas|Yellow|5|5|-2|1",
+            "King|Purple|14|5|-1|4","Queen|Pink|14|5|-2|2");
+        addCatalog(c,"MVP","Neutron,Proton,Electron,Fission,Plasma",
+            "Inspire|Blue|6|5|-3|1","Relay|Green|6|5|-2|1",
+            "Crave|Purple|6|5|-1|1","Volt|Red|8|5|-0.5|2",
+            "Photon|Orange|11|5|-1|2","Octane|Blue|13|5|-1.5|2",
+            "Wave|Purple|11|5|-2|2","Trail|Green|10|5|-1|1",
+            "Detour|Blue|5|5|-2|1","Uplink|Yellow|5|5|-3|1",
+            "Nomad|White|2|4|0|1","Atom|Blue|3|3|-1|0",
+            "Impulse|Orange|9|5|-3|1");
+        c.add(new CatalogDisc("MVP","Dimension","Neutron,Plasma,Fission","Purple",14.5,5,0,3));
+        c.add(new CatalogDisc("MVP","Control","Neutron,Eclipse","Blue",10,5,-0.5,2));
+        c.add(new CatalogDisc("MVP","Beam","Fission","Green",10,6,-0.5,1));
+        c.add(new CatalogDisc("MVP","Mass","Neutron","Red",4,2,0,3));
+        c.add(new CatalogDisc("MVP","Stasis","Neutron","Blue",2,1,0,2.5));
+        c.add(new CatalogDisc("MVP","Servo","Neutron,Proton,Plasma,Eclipse,Fission","Yellow",6.5,5,-1,2));
+        c.add(new CatalogDisc("MVP","Resistor","Neutron,Proton,Eclipse","Red",6.5,4,0,3.5));
+        addCatalog(c,"Axiom","Neutron,Proton,Electron,Fission,Plasma",
+            "Insanity|Orange|9|5|-2|1.5","Fireball|Red|9|3.5|0|3.5",
+            "Rhythm|Blue|7|5|-2|1","Proxy|Green|3|3|-1|0.5",
+            "Paradox|Purple|5|4|-4|0","Pitch|Pink|1|7|-1|0",
+            "Tempo|White|4|4|0|2.5","Balance|Blue|5|5|0|2",
+            "Bokeh|Orange|7|6|0|1","Aspect|Purple|9|5|0|2",
+            "Pixel|Pink|2|4|0|0.5","Time-Lapse|Blue|12|5|-1|2",
+            "Mayhem|Red|13|5|-1.5|2");
+        c.add(new CatalogDisc("Axiom","Hex","Neutron,Proton,Plasma,Eclipse,Fission","Purple",5,5,-1,1));
+        c.add(new CatalogDisc("Axiom","Pyro","Neutron,Proton,Prism,Fission","Orange",5,4,0,2.5));
+        addCatalog(c,"Streamline","Neutron,Proton,Electron,Plasma,Eclipse,Cosmic Neutron",
+            "Lift|Blue|9|5|-2|1","Trace|Purple|11|5|-1|2",
+            "Jet|Orange|11|5|-3|2","Drift|Green|7|5|-2|1",
+            "Flare|Red|9|4|0|3","Pilot|White|2|5|0|1",
+            "Stadium|Blue|3|3|0|1","Runway|Yellow|5|4|0|3.5",
+            "Engine|Red|13|5|-0.5|2","Boost|Blue|9.5|4|0|2.5",
+            "Shift|Green|9|5|-3|1","Turbulence|Purple|7|2|0|3.5",
+            "Ascend|Orange|6|5|-3|0.5","Echo|Yellow|5|5|-1.5|1",
+            "Stabilizer|White|3|3.5|0|3","Autopilot|Blue|2|3|0|1.5",
+            "Range|Gray|2|1|-0.5|0.5","Parachute|Pink|1|7|0|0.5");
+        addCatalog(c,"Prodigy","300,400,500,750,400G",
+            "D2|Red|12|6|-1|3","D3|Blue|12|5|-2|2",
+            "D4|Orange|12|6|-3|2","D1|Purple|13|5|0|4",
+            "F5|Green|7|5|-2|1","F3|Blue|8|5|-1|2",
+            "F2|Red|7|4|0|3","M4|Yellow|5|5|-1|1",
+            "M2|Orange|5|4|0|2","A2|Red|4|2|0|3",
+            "A3|Blue|3|4|0|2","PA1|White|3|3|0|2",
+            "PA2|Green|3|3|0|1","X3|Purple|12|5|-1|2");
+        addCatalog(c,"Kastaplast","K1,K1 Soft,K1 Hard,K3",
+            "Lots|Blue|9|5|-1|2","Falk|Green|9|6|-2|1",
+            "Svea|Yellow|5|6|-1|0","Göte|White|4|5|0|1",
+            "Stig|Orange|6|5|-2|1","Järn|Red|4|3|0|3",
+            "Kaxe|Purple|6|4|0|3","Kaxe Z|Blue|6|5|0|2");
+        addCatalog(c,"Infinite Discs","S-Blend,C-Blend,Metal Flake,Proto Glow",
+            "Sphinx|Blue|9|6|-3|1","Aztec|Red|10|5|-1|2",
+            "Dynasty|Orange|9|5|-1|2","Pharaoh|Purple|13|6|-1|2",
+            "Anubis|Green|5|5|0|0","Chariot|Blue|5|5|-1|1",
+            "Centurion|Yellow|7|5|-1|1","Tomb|Red|3|4|0|1",
+            "Alpaca|White|2|3|0|1","Myth|Pink|2|3|0|1");
+        addCatalog(c,"RPM Discs","Atomic,Cosmic,Strata,Strata Glow",
+            "Pekapeka|Blue|8|6|-2|1","Tāne|Green|10|5|-2|1",
+            "Kahu|Orange|13|5|-2|2","Kotuku|White|4|4|0|2",
+            "Piwakawaka|Yellow|5|6|-2|1","Ruru|Purple|2|3|0|1");
+        addCatalog(c,"DGA","ProLine,SP,Platinum,Stone",
+            "Pipeline|Blue|8|5|-1|2","Rift|Green|5|5|-1|1",
+            "Quake|Red|5|3|0|3","Tempest|Orange|13|5|-2|2",
+            "Sail|Yellow|11|5|-3|1","Banzai|Purple|8|4|0|3",
+            "Breaker|Blue|3|3|0|3","Steady|White|2|3|0|2");
+        addCatalog(c,"Viking Discs","Storm,Armor,Rune,Warrior",
+            "Cosmos|Blue|11|5|-2|2","Valhalla|Purple|12|5|-1|2",
+            "Ragnarok|Red|11|4|-1|3","Fenrir|Green|9|4|0|3",
+            "Berserker|Orange|10|5|-2|2","Loki|Yellow|9|3|0|4",
+            "Knife|White|4|1|0|3","Odin|Blue|13|5|-1|3");
+        addCatalog(c,"Yikun","Tiger,Dragon,Kyoto,Glaze",
+            "Hu|Blue|9|5|-2|1","Kui|Green|4|4|-1|1",
+            "Jin|Red|7|5|-2|1","Yao|Yellow|5|5|0|2",
+            "Jun|Purple|3|3|0|1","Gou|Orange|13|5|-1|3");
+        addCatalog(c,"Mint Discs","Apex,Nocturnal,Alpha,eternal",
+            "Jackalope|Blue|8|5|-2|1","Freetail|Green|10|5|-3|1",
+            "Sublime|Purple|11|5|-1|2","Longhorn|Red|10|4|0|3",
+            "Mustang|Yellow|5|5|0|2","Bobcat|Orange|5|4|0|2",
+            "Bullet|White|2|3|0|1");
+        addCatalog(c,"Clash Discs","Steady,Hardy,Sunny,Glow",
+            "Fudge|Brown|3|3|0|1","Pepper|Red|9|3|0|3",
+            "Vanilla|White|8|6|-2|1","Berry|Blue|5|5|-1|1",
+            "Guava|Green|7|6|-2|1","Cookie|Orange|7|5|0|2",
+            "Wild Honey|Yellow|12|5|-2|2","Ginger|Purple|9|5|-1|2");
+        addCatalog(c,"Lone Star Disc","Alpha,Bravo,Charlie,Victor",
+            "Lariat|Blue|9|5|-1|2","Mad Cat|Red|9|4|0|3",
+            "Mockingbird|Green|7|5|-2|1","Harrier|Orange|11|5|-3|1",
+            "Tumbleweed|Yellow|12|6|-3|2","Dillo|Brown|1|2|0|1",
+            "Armadrillo|Orange|1|1|0|3");
+        addCatalog(c,"Thought Space Athletics","Ethos,Ethos Soft,Aura,Glow",
+            "Mantra|Pink|9|6|-2|1","Votum|Blue|8|5|0|2",
+            "Construct|Green|10|6|-1|2","Coalesce|Purple|11|5|-1|3",
+            "Omen|Red|9|4|0|4","Temple|White|4|4|0|2",
+            "Muse|Yellow|2|3|-1|1","Alter|Pink|3|3|0|1");
+        addCatalog(c,"Elevation Disc Golf","EcoFlex,Regular",
+            "Binx|Blue|7|6|-3|1","Interceptor|Orange|3|2|0|2",
+            "Koi|Green|2|4|0|0","Arowana|Red|4|3|0|2");
+        addCatalog(c,"Prodiscus","Premium,Basic,Ultrium",
+            "Legit|Blue|8|5|-1|2","Respecti|Red|10|5|0|2",
+            "Laseri|Orange|12|5|-1|3","Jokeri|White|4|3|0|2",
+            "Troija|Purple|5|2|0|4","Hukka|Green|7|5|-2|1");
+        addCatalog(c,"Daredevil Discs","Premium,Flex Performance,Bigfoot",
+            "Kauw|Blue|9|5|-1|2","Swift Fox|Green|7|5|-2|1",
+            "Caribou|Purple|12|5|-1|3","Moose|Red|13|5|0|3",
+            "Polar Bear|White|2|3|0|1","Walrus|Yellow|5|4|0|2");
+        addCatalog(c,"Finish Line Discs","Composite,Forged,Metal",
+            "Era|Blue|10|6|-1|2","Covenant|Purple|12|5|-1|3",
+            "Idle|White|2|3|0|1","Model US|Red|5|5|-2|1");
+        addCatalog(c,"Doomsday Discs","Cataclysm,Isolation,Survival",
+            "Blackout|Black|9|5|-2|1","Depth Charge|Blue|5|4|0|2",
+            "Famine|Orange|13|5|-2|2","Scavenger|Green|7|5|-1|2");
+        addCatalog(c,"Above Ground Level","Baobab,Acacia,Locust",
+            "Sycamore|Green|7|5|-1|2","Magnolia|Pink|3|3|0|1",
+            "Manzanita|Blue|9|5|-2|1","Ponderosa|Brown|5|4|0|2");
+
+        ArrayList<CatalogDisc> unique=new ArrayList<>();
+        HashSet<String> seen=new HashSet<>();
+        for(CatalogDisc disc:c) {
+            String key=(disc.brand+"|"+disc.name).toLowerCase(java.util.Locale.ROOT);
+            if(seen.add(key)) {
+                disc.plastics=catalogPlastics(disc.brand,disc.name,disc.plastics);
+                unique.add(disc);
+            }
+        }
+        return unique;
+    }
+
+    private void addCatalog(ArrayList<CatalogDisc> catalog,String brand,String plastics,String... entries) {
+        for(String entry:entries) {
+            String[] parts=entry.split("\\|");
+            if(parts.length!=6)continue;
+            try {
+                catalog.add(new CatalogDisc(brand,parts[0],plastics,parts[1],
+                    Double.parseDouble(parts[2]),Double.parseDouble(parts[3]),
+                    Double.parseDouble(parts[4]),Double.parseDouble(parts[5])));
+            } catch(NumberFormatException ignored) {}
+        }
+    }
+
+    private void showCollection() {
+        content.removeAllViews();
+        addTitle("My discs",discs.size()+" disc"+(discs.size()==1?"":"s")+" in your collection");
+        Button add=primaryButton("+  Add a disc");
+        add.setOnClickListener(v->showAddDiscDialog());
+        content.addView(add,matchWrap(dp(52)));
+        if (discs.isEmpty()) {
+            addEmptyCard("No discs yet","Add your first disc to record its brand, plastic, color, weight, and flight numbers.");
+            return;
+        }
+        for (final Disc d:discs) {
+            LinearLayout row=card();
+            LinearLayout top=new LinearLayout(this);
+            top.setGravity(Gravity.CENTER_VERTICAL);
+            View swatch=new View(this);
+            swatch.setBackground(round(colorFromName(d.color),dp(50)));
+            top.addView(swatch,new LinearLayout.LayoutParams(dp(18),dp(18)));
+            TextView name=new TextView(this);
+            name.setText("  "+d.name);
+            name.setTextColor(INK);
+            name.setTextSize(18);
+            name.setTypeface(null,1);
+            top.addView(name,new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1));
+            TextView brand=new TextView(this);
+            brand.setText(d.brand);
+            brand.setTextColor(MUTED);
+            brand.setTextSize(13);
+            top.addView(brand);
+            row.addView(top);
+            TextView detail=new TextView(this);
+            detail.setText(d.plastic+"  •  "+d.color+"  •  "+formatWeight(d.weight)+" g");
+            detail.setTextColor(MUTED);
+            detail.setTextSize(13);
+            detail.setPadding(0,dp(9),0,dp(5));
+            row.addView(detail);
+            TextView nums=new TextView(this);
+            nums.setText(d.flightNumbers());
+            nums.setTextColor(primaryText);
+            nums.setTextSize(16);
+            nums.setTypeface(null,1);
+            row.addView(nums);
+            row.setOnLongClickListener(v->{confirmDeleteDisc(d);return true;});
+            content.addView(row,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        TextView hint=smallText("Long-press a disc to remove it.");
+        hint.setPadding(dp(4),dp(10),dp(4),0);
+        content.addView(hint);
+    }
+
+    private void showBags() {
+        content.removeAllViews();
+        addTitle("My bags","Make a separate setup for each course or brand.");
+        Button create=primaryButton("+  Create a bag");
+        create.setOnClickListener(v->showAddBagDialog());
+        content.addView(create,matchWrap(dp(52)));
+        if (bags.isEmpty()) {
+            addEmptyCard("No bags yet","Create a bag, then choose which of your discs belong in it.");
+            return;
+        }
+        for (final Bag bag:bags) {
+            LinearLayout item=card();
+            TextView name=new TextView(this);
+            name.setText(bag.name);
+            name.setTextColor(INK);
+            name.setTextSize(18);
+            name.setTypeface(null,1);
+            item.addView(name);
+            TextView count=smallText(bag.discKeys.size()+" discs");
+            count.setPadding(0,dp(4),0,dp(10));
+            item.addView(count);
+            LinearLayout actions=new LinearLayout(this);
+            Button manage=secondaryButton("Choose discs");
+            manage.setOnClickListener(v->showBagContents(bag));
+            actions.addView(manage,new LinearLayout.LayoutParams(0,dp(46),1));
+            Button use=secondaryButton(bag.name.equals(currentBag)?"Active":"Use bag");
+            use.setOnClickListener(v->{trackEvent("bag_switch");currentBag=bag.name;saveData();showPage("flight");});
+            LinearLayout.LayoutParams useParams=new LinearLayout.LayoutParams(0,dp(46),1);
+            useParams.leftMargin=dp(8);
+            actions.addView(use,useParams);
+            item.addView(actions);
+            content.addView(item,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+    }
+
+    private void showBagContents(final Bag bag) {
+        content.removeAllViews();
+        addTitle(bag.name,"Select the discs to include in this bag.");
+        TextView back=linkButton("‹  All bags");
+        back.setOnClickListener(v->showBags());
+        content.addView(back,matchWrap(dp(44)));
+        if (discs.isEmpty()) {
+            addEmptyCard("No discs to add","Add discs to your collection first.");
+            Button add=primaryButton("+  Add a disc");
+            add.setOnClickListener(v->showAddDiscDialog());
+            content.addView(add,matchWrap(dp(52)));
+            return;
+        }
+        for (final Disc d:discs) {
+            LinearLayout row=new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(15),dp(8),dp(12),dp(8));
+            row.setBackground(round(SURFACE,dp(20)));
+            LinearLayout words=new LinearLayout(this);
+            words.setOrientation(LinearLayout.VERTICAL);
+            TextView name=new TextView(this);
+            name.setText(d.brand+" "+d.name);
+            name.setTextColor(INK);
+            name.setTextSize(15);
+            name.setTypeface(null,1);
+            words.addView(name);
+            TextView type=smallText(d.plastic+" • "+formatWeight(d.weight)+" g");
+            words.addView(type);
+            row.addView(words,new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1));
+            boolean included=bag.discKeys.contains(d.key());
+            Button toggle=secondaryButton(included?"Added ✓":"Add");
+            toggle.setOnClickListener(v->{
+                if (bag.discKeys.contains(d.key())) bag.discKeys.remove(d.key());
+                else bag.discKeys.add(d.key());
+                trackEvent("bag_disc_toggle");
+                saveData();showBagContents(bag);
+            });
+            row.addView(toggle);
+            LinearLayout.LayoutParams p=matchWrap(dp(72));
+            p.bottomMargin=dp(8);
+            content.addView(row,p);
+        }
+    }
+
+    private void showAddDiscDialog() {
+        final EditText brand=field("Brand or maker");
+        final EditText name=field("Disc name");
+        final EditText plastic=field("Plastic (custom)");
+        final EditText color=field("Color");
+        final EditText weight=field("Weight in grams");
+        weight.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        final EditText speed=decimalNumberField("Speed (1–14.5)");
+        final EditText glide=numberField("Glide (1–7)");
+        final EditText turn=decimalNumberField("Turn (0 to -5)");
+        final EditText fade=decimalNumberField("Fade (0–5)");
+        final ArrayAdapter<String> plasticOptions=new ArrayAdapter<>(this,
+            android.R.layout.simple_spinner_item);
+        plasticOptions.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        final Spinner plasticSpinner=new Spinner(this);
+        plasticSpinner.setAdapter(plasticOptions);
+        plasticSpinner.setVisibility(View.GONE);
+        final Button customPlasticButton=secondaryButton("Enter a custom plastic");
+        customPlasticButton.setVisibility(View.GONE);
+        final Button listedPlasticButton=secondaryButton("Choose a listed plastic");
+        listedPlasticButton.setVisibility(View.GONE);
+        final boolean[] loadingCatalog={false};
+
+        final SearchView catalogSearch=new SearchView(this);
+        catalogSearch.setQueryHint("Search disc name or brand");
+        catalogSearch.setIconifiedByDefault(false);
+        catalogSearch.setBackground(round(SOFT,dp(18)));
+        final ListView catalogList=new ListView(this);
+        catalogList.setBackgroundColor(SURFACE);
+        LinearLayout.LayoutParams listParams=matchWrap(dp(230));
+        catalogList.setLayoutParams(listParams);
+        catalogList.setOnTouchListener((view,event)->{
+            ViewParent parent=view.getParent();
+            if(parent!=null) {
+                if(event.getAction()==MotionEvent.ACTION_DOWN||event.getAction()==MotionEvent.ACTION_MOVE)
+                    parent.requestDisallowInterceptTouchEvent(true);
+                else if(event.getAction()==MotionEvent.ACTION_UP||event.getAction()==MotionEvent.ACTION_CANCEL)
+                    parent.requestDisallowInterceptTouchEvent(false);
+            }
+            return false;
+        });
+        final ArrayList<CatalogDisc> catalog=catalog();
+        final ArrayList<CatalogDisc> visibleCatalog=new ArrayList<>(catalog);
+        final BaseAdapter catalogAdapter=new BaseAdapter() {
+            public int getCount(){return visibleCatalog.size();}
+            public CatalogDisc getItem(int position){return visibleCatalog.get(position);}
+            public long getItemId(int position){return position;}
+            public View getView(int position,View convertView,ViewGroup parent) {
+                CatalogDisc d=getItem(position);
+                return discRow(d.brand,d.name,d.plastics,
+                    formatFlightValue(d.speed)+" / "+formatFlightValue(d.glide)+" / "+
+                    formatFlightValue(d.turn)+" / "+formatFlightValue(d.fade),d.color);
+            }
+        };
+        catalogList.setAdapter(catalogAdapter);
+        Runnable populateAll=()->{
+            visibleCatalog.clear();
+            visibleCatalog.addAll(catalog);
+            catalogAdapter.notifyDataSetChanged();
+        };
+        populateAll.run();
+        catalogSearch.setOnQueryTextListener(new SearchView.OnQueryTextListener(){
+            public boolean onQueryTextSubmit(String query){return true;}
+            public boolean onQueryTextChange(String query){
+                visibleCatalog.clear();
+                String q=query.trim().toLowerCase();
+                if(q.isEmpty())visibleCatalog.addAll(catalog);
+                else for(CatalogDisc c:catalog){
+                    String terms=(c.name+" "+c.brand+" "+c.plastics).toLowerCase(java.util.Locale.ROOT);
+                    if("Axiom".equals(c.brand)&&("Bokeh".equals(c.name)||
+                        "Time-Lapse".equals(c.name)||"Balance".equals(c.name)||
+                        "Pixel".equals(c.name)))terms+=" simon line";
+                    if(terms.contains(q))
+                        visibleCatalog.add(c);
+                }
+                catalogAdapter.notifyDataSetChanged();
+                return true;
+            }
+        });
+        final TextView plasticNote=smallText("");
+        plasticNote.setPadding(0,0,0,dp(8));
+        plastic.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+            public void onTextChanged(CharSequence s,int start,int before,int count) {
+                plasticNote.setText(plasticCharacteristics(brand.getText().toString(),s.toString()));
+            }
+            public void afterTextChanged(android.text.Editable s) {}
+        });
+        TextWatcher manualDiscChange=new TextWatcher() {
+            public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+            public void onTextChanged(CharSequence s,int start,int before,int count) {
+                if(loadingCatalog[0]||plasticSpinner.getVisibility()!=View.VISIBLE)return;
+                plasticSpinner.setVisibility(View.GONE);
+                customPlasticButton.setVisibility(View.GONE);
+                listedPlasticButton.setVisibility(View.GONE);
+                plastic.setVisibility(View.VISIBLE);
+                plastic.setText("");
+                plasticNote.setText(plasticCharacteristics(brand.getText().toString(),
+                    plastic.getText().toString()));
+            }
+            public void afterTextChanged(android.text.Editable s) {}
+        };
+        brand.addTextChangedListener(manualDiscChange);
+        name.addTextChangedListener(manualDiscChange);
+        plasticSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            public void onItemSelected(AdapterView<?> parent,View view,int position,long id) {
+                Object selected=parent.getItemAtPosition(position);
+                if(selected!=null)plastic.setText(selected.toString());
+            }
+            public void onNothingSelected(AdapterView<?> parent) {}
+        });
+        customPlasticButton.setOnClickListener(v->{
+            plasticSpinner.setVisibility(View.GONE);
+            customPlasticButton.setVisibility(View.GONE);
+            plastic.setVisibility(View.VISIBLE);
+            listedPlasticButton.setVisibility(View.VISIBLE);
+            plastic.setText("");
+            plastic.requestFocus();
+        });
+        listedPlasticButton.setOnClickListener(v->{
+            plastic.setVisibility(View.GONE);
+            listedPlasticButton.setVisibility(View.GONE);
+            plasticSpinner.setVisibility(View.VISIBLE);
+            customPlasticButton.setVisibility(View.VISIBLE);
+            if(plasticSpinner.getSelectedItem()!=null)
+                plastic.setText(plasticSpinner.getSelectedItem().toString());
+        });
+        catalogList.setOnItemClickListener((parent,view,pos,id)->{
+            CatalogDisc match=visibleCatalog.get(pos);
+            loadingCatalog[0]=true;
+            brand.setText(match.brand);
+            name.setText(match.name);
+            String[] options=catalogPlastics(match.brand,match.name,match.plastics).split(",");
+            plasticOptions.clear();
+            for(String option:options) {
+                String value=option.trim();
+                if(!value.isEmpty())plasticOptions.add(value);
+            }
+            plasticOptions.notifyDataSetChanged();
+            if(plasticOptions.getCount()>0) {
+                plasticSpinner.setVisibility(View.VISIBLE);
+                plastic.setVisibility(View.GONE);
+                customPlasticButton.setVisibility(View.VISIBLE);
+                listedPlasticButton.setVisibility(View.GONE);
+            } else {
+                plasticSpinner.setVisibility(View.GONE);
+                plastic.setVisibility(View.VISIBLE);
+                customPlasticButton.setVisibility(View.GONE);
+            }
+            color.setText(match.color);
+            weight.setText("175");
+            speed.setText(formatFlightValue(match.speed));
+            glide.setText(formatFlightValue(match.glide));
+            turn.setText(formatFlightValue(match.turn));
+            fade.setText(formatFlightValue(match.fade));
+            plasticSpinner.setSelection(0);
+            if(options.length>0&&plasticOptions.getCount()>0)
+                plastic.setText(plasticOptions.getItem(0));
+            loadingCatalog[0]=false;
+            catalogSearch.setQuery("",false);
+            toast(match.brand+" "+match.name+" loaded.");
+        });
+
+        LinearLayout form=new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20),dp(4),dp(20),dp(8));
+        TextView libraryLabel=cardLabel("DISC LIBRARY");
+        form.addView(libraryLabel);
+        TextView catalogNote=smallText("Choose a mold to see its listed plastic options. Special runs and stock change; use the custom field for a plastic not listed.");
+        catalogNote.setPadding(0,0,0,dp(8));
+        form.addView(catalogNote);
+        form.addView(catalogSearch);
+        form.addView(catalogList);
+        TextView weightLabel=cardLabel("WEIGHT OPTIONS");
+        form.addView(weightLabel);
+        Spinner weightOptions=new Spinner(this);
+        ArrayAdapter<String> weights=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item);
+        weights.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        for(int w=140;w<=180;w++)weights.add(w+" g");
+        weightOptions.setAdapter(weights);
+        weightOptions.setSelection(35);
+        weightOptions.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            public void onItemSelected(AdapterView<?> p,View v,int pos,long id){
+                weight.setText(((String)p.getItemAtPosition(pos)).replace(" g",""));
+            }
+            public void onNothingSelected(AdapterView<?> p){}
+        });
+        form.addView(weightOptions);
+        TextView plasticLabel=cardLabel("PLASTIC OPTIONS");
+        form.addView(plasticLabel);
+        form.addView(plasticSpinner);
+        form.addView(customPlasticButton,matchWrap(dp(42)));
+        form.addView(listedPlasticButton,matchWrap(dp(42)));
+        form.addView(plasticNote);
+        for (EditText f:new EditText[]{brand,name,color,weight,speed,glide,turn,fade}) form.addView(f);
+        form.addView(plastic);
+        ScrollView scroller=new ScrollView(this);
+        scroller.addView(form);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Add a disc")
+            .setView(scroller).setNegativeButton("Cancel",null)
+            .setPositiveButton("Add disc",null).create();
+        dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button->{
+            String b=brand.getText().toString().trim(), n=name.getText().toString().trim();
+            if (b.isEmpty()||n.isEmpty()) {
+                toast("Enter a brand and disc name.");return;
+            }
+            double sp=parseRequiredDecimal(speed.getText().toString(),1,14.5,"Speed",speed);
+            if (Double.isNaN(sp))return;
+            double gl=parseRequiredDecimal(glide.getText().toString(),1,7,"Glide",glide);
+            if (Double.isNaN(gl))return;
+            double tr=parseRequiredDecimal(turn.getText().toString(),-5,0,"Turn",turn);
+            if (Double.isNaN(tr))return;
+            double fa=parseRequiredDecimal(fade.getText().toString(),0,5,"Fade",fade);
+            if (Double.isNaN(fa))return;
+            double wt=175;
+            String w=weight.getText().toString().trim();
+            if (!w.isEmpty()) {
+                try { wt=Double.parseDouble(w); }
+                catch(NumberFormatException e){toast("Enter a valid weight.");return;}
+                if (wt<80||wt>250){toast("Weight must be between 80 and 250 grams.");return;}
+            }
+            Disc d=new Disc(b,n,nonempty(plastic.getText().toString(),"Unspecified"),
+                nonempty(color.getText().toString(),"Unknown"),wt,sp,gl,tr,fa);
+            discs.add(d);
+            trackEvent("disc_add");
+            Bag active=getBag(currentBag);
+            if (active!=null) active.discKeys.add(d.key());
+            saveData();dialog.dismiss();
+            if ("flight".equals(page)) showFlight(); else if ("bags".equals(page)) showBags(); else showCollection();
+            toast("Disc added to "+(active==null?"your collection":active.name)+".");
+        }));
+        dialog.show();
+    }
+
+    private void showAddBagDialog() {
+        final EditText name=field("Bag name");
+        LinearLayout form=new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20),dp(4),dp(20),dp(8));
+        form.addView(name);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Create a bag")
+            .setView(form).setNegativeButton("Cancel",null)
+            .setPositiveButton("Create",null).create();
+        dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button->{
+            String n=name.getText().toString().trim();
+            if (n.isEmpty()){toast("Enter a name for this bag.");return;}
+            for(Bag b:bags) if(b.name.equalsIgnoreCase(n)){toast("A bag with that name already exists.");return;}
+            Bag bag=new Bag(n);bags.add(bag);currentBag=n;saveData();dialog.dismiss();showBags();
+            trackEvent("bag_create");
+            toast("Bag created. Choose discs to add it.");
+        }));
+        dialog.show();
+    }
+
+    private void confirmDeleteDisc(final Disc disc) {
+        new AlertDialog.Builder(this).setTitle("Remove "+disc.name+"?")
+            .setMessage("This also removes it from any bags.")
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Remove",(d,w)->{
+                trackEvent("disc_remove");
+                discs.remove(disc);
+                for(Bag b:bags)b.discKeys.remove(disc.key());
+                saveData();showCollection();toast("Disc removed.");
+            }).show();
+    }
+
+    private ArrayList<Disc> discsInCurrentBag() {
+        ArrayList<Disc> out=new ArrayList<>();
+        Bag active=getBag(currentBag);
+        if(active!=null) for(Disc d:discs)if(active.discKeys.contains(d.key()))out.add(d);
+        return out;
+    }
+
+    private Bag getBag(String name) {
+        for(Bag b:bags)if(b.name.equals(name))return b;
+        return bags.isEmpty()?null:bags.get(0);
+    }
+
+    private ArrayList<String> bagNames() {
+        ArrayList<String> names=new ArrayList<>();
+        for(Bag b:bags)names.add(b.name);
+        return names;
+    }
+
+    private void saveData() {
+        try {
+            JSONArray ds=new JSONArray();
+            for(Disc d:discs) {
+                JSONObject o=new JSONObject();
+                o.put("brand",d.brand);o.put("name",d.name);o.put("plastic",d.plastic);
+                o.put("color",d.color);o.put("weight",d.weight);o.put("speed",d.speed);
+                o.put("glide",d.glide);o.put("turn",d.turn);o.put("fade",d.fade);ds.put(o);
+            }
+            JSONArray bs=new JSONArray();
+            for(Bag b:bags) {
+                JSONObject o=new JSONObject();o.put("name",b.name);
+                JSONArray keys=new JSONArray();for(String key:b.discKeys)keys.put(key);
+                o.put("keys",keys);bs.put(o);
+            }
+            prefs.edit().putString("discs",ds.toString()).putString("bags",bs.toString())
+                .putString("current",currentBag).apply();
+        } catch(Exception e) { toast("Couldn't save changes on this device."); }
+    }
+
+    private void loadData() {
+        try {
+            JSONArray ds=new JSONArray(prefs.getString("discs","[]"));
+            for(int i=0;i<ds.length();i++) {
+                JSONObject o=ds.getJSONObject(i);
+                discs.add(new Disc(o.getString("brand"),o.getString("name"),o.optString("plastic","Unspecified"),
+                    o.optString("color","Unknown"),o.optDouble("weight",175),o.optDouble("speed",7),
+                    o.optDouble("glide",5),o.optDouble("turn",0),o.optDouble("fade",1)));
+            }
+            JSONArray bs=new JSONArray(prefs.getString("bags","[]"));
+            for(int i=0;i<bs.length();i++) {
+                JSONObject o=bs.getJSONObject(i);Bag b=new Bag(o.getString("name"));
+                JSONArray keys=o.optJSONArray("keys");
+                if(keys!=null)for(int j=0;j<keys.length();j++)b.discKeys.add(keys.getString(j));
+                bags.add(b);
+            }
+            currentBag=prefs.getString("current","Main Bag");
+            JSONArray profiles=new JSONArray(prefs.getString("friend_profiles","[]"));
+            for(int i=0;i<profiles.length();i++) {
+                JSONObject profile=profiles.getJSONObject(i);
+                ArrayList<String> sharedBags=new ArrayList<>();
+                JSONArray shared=profile.optJSONArray("bags");
+                if(shared!=null)for(int j=0;j<shared.length();j++)
+                    sharedBags.add(shared.getString(j));
+                String friendName=profile.optString("name","Friend");
+                String friendUsername=profile.optString("username","");
+                if(!validUsername(friendUsername))friendUsername=fallbackUsername(friendName);
+                friends.add(new FriendProfile(friendUsername,friendName,
+                    profile.optDouble("averageFeet",0),profile.optDouble("bestFeet",0),
+                    profile.optInt("armSpeedMph",55),sharedBags));
+            }
+        } catch(Exception e) {
+            toast("Some saved data couldn't be loaded.");
+        }
+    }
+
+    private void addTitle(String title,String subtitle) {
+        TextView h=new TextView(this);
+        h.setText(title);h.setTextColor(INK);h.setTextSize(24);h.setTypeface(null,1);
+        content.addView(h);
+        TextView sub=smallText(subtitle);
+        sub.setPadding(0,dp(3),0,dp(15));
+        content.addView(sub);
+    }
+
+    private void addEmptyCard(String title,String description) {
+        LinearLayout c=card();
+        c.addView(cardLabel(title.toUpperCase()));
+        TextView body=new TextView(this);body.setText(description);body.setTextColor(MUTED);
+        body.setTextSize(15);body.setLineSpacing(dp(2),1f);c.addView(body);
+        content.addView(c,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    private void addCardHeader(String text) {
+        LinearLayout c=card();c.addView(cardLabel(text.toUpperCase()));
+        content.addView(c,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    private void addBody(String text) {
+        TextView t=new TextView(this);t.setText(text);t.setTextColor(MUTED);t.setTextSize(15);
+        t.setPadding(dp(4),dp(10),dp(4),dp(18));content.addView(t);
+    }
+
+    private LinearLayout card() {
+        LinearLayout c=new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(17),dp(15),dp(17),dp(15));
+        c.setBackground(round(SURFACE,dp(24)));
+        c.setElevation(dp(1));
+        LinearLayout.LayoutParams p=matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.bottomMargin=dp(12);c.setLayoutParams(p);
+        return c;
+    }
+
+    private TextView cardLabel(String text) {
+        TextView t=new TextView(this);t.setText(text);t.setTextColor(MUTED);
+        t.setTextSize(11);t.setTypeface(null,1);t.setLetterSpacing(.08f);
+        t.setPadding(0,0,0,dp(7));return t;
+    }
+
+    private TextView smallText(String text) {
+        TextView t=new TextView(this);t.setText(text);t.setTextColor(MUTED);t.setTextSize(13);return t;
+    }
+
+    private Button primaryButton(String text) {
+        Button b=new Button(this);b.setText(text);b.setTextColor(Color.WHITE);
+        b.setTextSize(15);b.setAllCaps(false);b.setBackground(round(primary,dp(28)));b.setElevation(dp(2));
+        return b;
+    }
+
+    private Button secondaryButton(String text) {
+        Button b=new Button(this);b.setText(text);b.setTextColor(primaryText);
+        b.setTextSize(13);b.setAllCaps(false);b.setBackground(round(SOFT,dp(24)));
+        return b;
+    }
+
+    private TextView linkButton(String text) {
+        TextView t=new TextView(this);t.setText(text);t.setTextColor(primaryText);
+        t.setTextSize(15);t.setGravity(Gravity.CENTER_VERTICAL);return t;
+    }
+
+    private EditText field(String hint) {
+        EditText e=new EditText(this);e.setHint(hint);e.setSingleLine(true);e.setTextSize(15);
+        e.setPadding(dp(12),dp(8),dp(12),dp(8));
+        LinearLayout.LayoutParams p=matchWrap(dp(54));p.bottomMargin=dp(6);e.setLayoutParams(p);return e;
+    }
+
+    private EditText numberField(String hint) {
+        EditText e=field(hint);
+        e.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_SIGNED);
+        return e;
+    }
+
+    private EditText decimalNumberField(String hint) {
+        EditText e=field(hint);
+        e.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_SIGNED|
+            InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        return e;
+    }
+
+    private String nonempty(String s,String fallback) {
+        String v=s.trim();return v.isEmpty()?fallback:v;
+    }
+
+    private String formatWeight(double w) {
+        return w==(long)w?Long.toString((long)w):Double.toString(w);
+    }
+
+    private int colorFromName(String value) {
+        try {
+            String v=value.trim();
+            if(v.matches("#[0-9a-fA-F]{6,8}"))return Color.parseColor(v);
+            if("red".equalsIgnoreCase(v))return Color.rgb(211,82,82);
+            if("blue".equalsIgnoreCase(v))return Color.rgb(69,121,199);
+            if("green".equalsIgnoreCase(v))return Color.rgb(47,145,104);
+            if("yellow".equalsIgnoreCase(v))return Color.rgb(235,185,67);
+            if("orange".equalsIgnoreCase(v))return Color.rgb(224,128,60);
+            if("purple".equalsIgnoreCase(v))return Color.rgb(142,94,177);
+            if("pink".equalsIgnoreCase(v))return Color.rgb(219,119,164);
+        } catch(Exception ignored) {}
+        return primary;
+    }
+
+    private GradientDrawable round(int color,int radius) {
+        GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);return d;
+    }
+
+    private LinearLayout.LayoutParams matchWrap(int height) {
+        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,height);
+    }
+
+    private int dp(int px) { return (int)(px*getResources().getDisplayMetrics().density+.5f); }
+    private void toast(String message) { Toast.makeText(this,message,Toast.LENGTH_SHORT).show(); }
+
+    private class DiscThumbnail extends View {
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final String name;
+        private final int discColor;
+
+        DiscThumbnail(Context context,String name,String color) {
+            super(context);
+            this.name=name;
+            discColor=colorFromName(color);
+            setContentDescription(name+" disc illustration");
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float cx=getWidth()/2f,cy=getHeight()/2f;
+            float rx=getWidth()*.46f,ry=getHeight()*.42f;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(discColor);
+            canvas.drawOval(cx-rx,cy-ry,cx+rx,cy+ry,paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(1));
+            paint.setColor(Color.argb(220,255,255,255));
+            canvas.drawOval(cx-rx*.82f,cy-ry*.72f,cx+rx*.82f,cy+ry*.72f,paint);
+            canvas.drawOval(cx-rx*.58f,cy-ry*.48f,cx+rx*.58f,cy+ry*.48f,paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTextSize(dp(9));
+            paint.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            paint.setColor(Color.WHITE);
+            String[] words=name.split("[^A-Za-z0-9]+");
+            String stamp=words.length>1
+                ?(words[0].substring(0,1)+words[1].substring(0,1))
+                :name.substring(0,Math.min(2,name.length()));
+            canvas.drawText(stamp.toUpperCase(java.util.Locale.ROOT),cx,cy+dp(3),paint);
+        }
+    }
+
+    private class FlightView extends View {
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private ArrayList<Disc> flightDiscs=new ArrayList<>();
+        private int mph=70;
+        private boolean leftHandedThrow=false;
+        private long animationStart;
+        private String flightSignature="";
+        FlightView(Context context) { super(context);setLayerType(View.LAYER_TYPE_SOFTWARE,null); }
+        void setDiscs(ArrayList<Disc> discs,int speed,boolean leftHanded) {
+            StringBuilder signature=new StringBuilder().append(speed).append('|').append(leftHanded);
+            for(Disc disc:discs)signature.append('|').append(disc.key());
+            String nextSignature=signature.toString();
+            if(!nextSignature.equals(flightSignature)) {
+                flightSignature=nextSignature;
+                animationStart=SystemClock.uptimeMillis();
+            }
+            flightDiscs=new ArrayList<>(discs);
+            mph=speed;
+            leftHandedThrow=leftHanded;
+            invalidate();
+        }
+
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            animationStart=SystemClock.uptimeMillis();
+            postInvalidateOnAnimation();
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            animationStart=0;
+            super.onDetachedFromWindow();
+        }
+
+        private Path flightPath(Disc disc,float startX,float startY,float top,
+                                float feetScale,boolean leftHanded) {
+            int feet=estimateFeet(disc,mph);
+            float normalized=Math.min(.96f,feet/450f);
+            float endY=startY-(startY-top)*normalized;
+            double power=armSpeedRatio(disc,mph);
+            float handDirection=leftHanded?-1f:1f;
+            float turnOffset=(float)(-disc.turn*Math.pow(power,1.2)*6.5)*feetScale*handDirection;
+            float fadeOffset=(float)(-disc.fade*Math.max(.65,1.10-power*.25)*10)*feetScale*handDirection;
+            float travel=startY-endY;
+            float lateralScale=Math.min(1f,travel*.30f/(Math.abs(turnOffset)+Math.abs(fadeOffset)));
+            turnOffset*=lateralScale;
+            fadeOffset*=lateralScale;
+            float turnProgress=.58f;
+            float turnX=startX+turnOffset;
+            float turnY=startY-travel*turnProgress;
+            float endX=startX+turnOffset+fadeOffset;
+            Path path=new Path();
+            path.moveTo(startX,startY);
+            path.cubicTo(startX,startY-travel*turnProgress/3f,
+                turnX,turnY-travel*turnProgress/3f,turnX,turnY);
+            path.cubicTo(turnX,turnY+travel*(1f-turnProgress)/3f,
+                endX,endY-travel*(1f-turnProgress)/3f,endX,endY);
+            return path;
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            int w=getWidth(),h=getHeight();
+            p.setStyle(Paint.Style.FILL);p.setColor(SURFACE);
+            canvas.drawRoundRect(0,0,w,h,dp(24),dp(24),p);
+            float left=dp(47),right=w-dp(18),top=dp(48),bottom=h-dp(22);
+            float center=(left+right)*.5f;
+            float feetScale=(bottom-top)/450f;
+            Path fairway=new Path();
+            fairway.moveTo(center-feetScale*90,bottom);
+            fairway.lineTo(center-feetScale*120,top);
+            fairway.lineTo(center+feetScale*120,top);
+            fairway.lineTo(center+feetScale*90,bottom);
+            fairway.close();
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(Color.argb(24,primary>>16&255,primary>>8&255,primary&255));
+            canvas.drawPath(fairway,p);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1));
+            for(int feet=0;feet<=400;feet+=100) {
+                float y=bottom-(bottom-top)*(feet/450f);
+                p.setColor(GRID);
+                canvas.drawLine(left,y,right,y,p);
+                p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.RIGHT);
+                p.setTextSize(dp(10));p.setColor(MUTED);
+                canvas.drawText(feet+" ft",left-dp(7),y+dp(4),p);
+                p.setStyle(Paint.Style.STROKE);
+            }
+            p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
+            p.setTextSize(dp(9));p.setColor(MUTED);
+            for(int lateralFeet=-300;lateralFeet<=300;lateralFeet+=50) {
+                float x=center+lateralFeet*feetScale;
+                if(x<left||x>right)continue;
+                p.setColor(lateralFeet==0?CENTER_LINE:MINOR_LINE);
+                p.setStrokeWidth(dp(lateralFeet==0?2:1));
+                p.setStyle(Paint.Style.STROKE);
+                canvas.drawLine(x,top,x,bottom,p);
+                p.setStyle(Paint.Style.FILL);p.setColor(MUTED);
+                String label=lateralFeet>0?"+"+lateralFeet:Integer.toString(lateralFeet);
+                canvas.drawText(label,x,top-dp(5),p);
+            }
+            p.setTextAlign(Paint.Align.LEFT);p.setTextSize(dp(10));
+            canvas.drawText("DISTANCE ↑  •  LATERAL OFFSET (ft)  •  "+(leftHandedThrow?"LHBH":"RHBH"),left,dp(24),p);
+            if(flightDiscs.isEmpty())return;
+
+            float startX=center,startY=bottom;
+            long elapsed=Math.max(0,SystemClock.uptimeMillis()-animationStart);
+            long cycle=elapsed%6000L;
+            float progress=Math.min(1f,cycle/5000f);
+            for(int i=0;i<flightDiscs.size();i++) {
+                Disc disc=flightDiscs.get(i);
+                int color=flightDiscs.size()>1?comparisonColor(i):colorFromName(disc.color);
+                Path path=flightPath(disc,startX,startY,top,feetScale,leftHandedThrow);
+                PathMeasure measure=new PathMeasure(path,false);
+                float length=measure.getLength();
+                float[] position=new float[2],tangent=new float[2];
+                float[] turnPosition=new float[2],turnTangent=new float[2];
+                measure.getPosTan(length*progress,position,tangent);
+                measure.getPosTan(length*.58f,turnPosition,turnTangent);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(dp(2));
+                p.setStrokeCap(Paint.Cap.ROUND);
+                p.setStrokeJoin(Paint.Join.ROUND);
+                p.setColor(Color.argb(45,Color.red(color),Color.green(color),Color.blue(color)));
+                canvas.drawPath(path,p);
+                Path trail=new Path();
+                if(progress>0)measure.getSegment(0,length*progress,trail,true);
+                p.setStrokeWidth(dp(flightDiscs.size()>1?3:4));
+                p.setColor(color);
+                canvas.drawPath(trail,p);
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(SURFACE);
+                canvas.drawCircle(turnPosition[0],turnPosition[1],dp(5),p);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(dp(2));
+                p.setColor(color);
+                canvas.drawCircle(turnPosition[0],turnPosition[1],dp(5),p);
+                float[] endPosition=new float[2];
+                float[] endTangent=new float[2];
+                measure.getPosTan(length,endPosition,endTangent);
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(color);
+                canvas.drawCircle(endPosition[0],endPosition[1],dp(5),p);
+                canvas.save();
+                canvas.rotate((float)Math.toDegrees(Math.atan2(tangent[1],tangent[0])),
+                    position[0],position[1]);
+                p.setColor(color);
+                canvas.drawOval(position[0]-dp(9),position[1]-dp(5),
+                    position[0]+dp(9),position[1]+dp(5),p);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(dp(2));
+                p.setColor(SURFACE);
+                canvas.drawOval(position[0]-dp(6),position[1]-dp(3),
+                    position[0]+dp(6),position[1]+dp(3),p);
+                canvas.restore();
+            }
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(INK);
+            canvas.drawCircle(startX,startY,dp(4),p);
+            p.setTextAlign(Paint.Align.RIGHT);
+            p.setTextSize(dp(10));
+            p.setColor(primary);
+            canvas.drawText("LIVE FLIGHT",right,dp(24),p);
+            if(isAttachedToWindow())postInvalidateOnAnimation();
+        }
+
+    }
+}
