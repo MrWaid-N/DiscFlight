@@ -503,6 +503,167 @@ public class MainActivity extends Activity {
         root.addView(nav,new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(root);
+        if (!splashShown) {
+            splashShown=true;
+            final SplashView splash=new SplashView(this);
+            addContentView(splash,new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT));
+            splash.start();
+        }
+    }
+
+    private static boolean splashShown;
+
+    private class SplashView extends View {
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path trail=new Path();
+        private long begin;
+        private boolean done;
+        private static final float FLY=3000f,TOTAL=4600f,DIST=60f,F_LEN=0.95f;
+        SplashView(Context c){super(c);setClickable(true);setOnClickListener(v->finish2());}
+        void start(){begin=SystemClock.uptimeMillis();invalidate();}
+        private void finish2(){
+            if(done)return;done=true;
+            animate().alpha(0).setDuration(250).withEndAction(()->{
+                ViewParent par=getParent();if(par instanceof ViewGroup)((ViewGroup)par).removeView(this);
+            }).start();
+        }
+        private float ease(float t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);}
+        private float splashX(float pr){
+            if(pr<.5f)return 4.5f*ease(pr/.5f);
+            float q=(pr-.5f)/.5f;return 4.5f*(1-q*q);
+        }
+        private float hitTime=-1;
+        private void drawChains(Canvas c,float bx,float topY,float botY,float sc,float t,boolean dark){
+            p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+            p.setColor(dark?0xFFC3CCD5:0xFF59636E);
+            float amp=hitTime>=0?(float)Math.exp(-(t-hitTime)/380f)*.32f:0;
+            float lw=Math.max(dp(1)*.8f,.035f*sc);
+            p.setStrokeWidth(lw);
+            for(int i=0;i<12;i++){
+                double ang=i*Math.PI*2/12;
+                float tx=bx+(float)Math.cos(ang)*.8f*sc,bx2=bx+(float)Math.cos(ang)*.35f*sc;
+                float side=(float)Math.cos(ang);
+                int links=9;
+                for(int k=0;k<links;k++){
+                    float u=(k+.5f)/links;
+                    float sway=hitTime>=0?(float)Math.sin((t-hitTime)/55f-u*3f+i)*amp*sc*(float)Math.sin(Math.PI*u)*(.5f+Math.abs(side)):0;
+                    float cx=tx+(bx2-tx)*u+sway,cy=topY+(botY-topY)*u;
+                    float u2=(k+1f)/links;
+                    float sway2=hitTime>=0?(float)Math.sin((t-hitTime)/55f-u2*3f+i)*amp*sc*(float)Math.sin(Math.PI*u2)*(.5f+Math.abs(side)):0;
+                    float nx=tx+(bx2-tx)*u2+sway2,ny=topY+(botY-topY)*u2;
+                    float ang2=(float)Math.toDegrees(Math.atan2(ny-cy+0f,nx-cx))-90f;
+                    float len=(float)Math.hypot(nx-cx,ny-cy)*.62f;
+                    float wid=(k%2==0)?Math.max(len*.38f,dp(1)):Math.max(len*.12f,dp(1)*.4f);
+                    c.save();c.translate(cx,cy);c.rotate(ang2);
+                    c.drawOval(new android.graphics.RectF(-wid,-len,wid,len),p);
+                    c.restore();
+                }
+            }
+            p.setStrokeWidth(Math.max(dp(1),.07f*sc));
+            float topC=topY;
+            c.drawOval(new android.graphics.RectF(bx-.8f*sc,topC-.12f*sc,bx+.8f*sc,topC+.12f*sc),p);
+            c.drawArc(new android.graphics.RectF(bx-.8f*sc,topC-.7f*sc,bx+.8f*sc,topC+.7f*sc),180,180,false,p);
+            p.setStyle(Paint.Style.FILL);
+        }
+        private void drawDisc(Canvas c,float x,float y,float rx,float tilt,float t){
+            float ry=rx*.30f;
+            c.save();c.translate(x,y);c.rotate(tilt);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0x33000000);
+            c.drawOval(new android.graphics.RectF(-rx,-ry+rx*.12f,rx,ry+rx*.12f),p);
+            p.setColor(primary);
+            c.drawOval(new android.graphics.RectF(-rx,-ry,rx,ry),p);
+            p.setColor(0x55FFFFFF);
+            c.drawOval(new android.graphics.RectF(-rx*.72f,-ry*.72f,rx*.72f,ry*.72f),p);
+            p.setColor(primary);
+            c.drawOval(new android.graphics.RectF(-rx*.5f,-ry*.5f,rx*.5f,ry*.5f),p);
+            p.setStyle(Paint.Style.STROKE);p.setColor(0x88FFFFFF);p.setStrokeWidth(Math.max(2,rx*.05f));
+            float spin=(t/12f)%360;
+            c.drawArc(new android.graphics.RectF(-rx*.9f,-ry*.9f,rx*.9f,ry*.9f),spin,50,false,p);
+            p.setStyle(Paint.Style.FILL);
+            c.restore();
+        }
+        @Override protected void onDraw(Canvas c){
+            float w=getWidth(),h=getHeight();
+            float t=SystemClock.uptimeMillis()-begin;
+            boolean dark=!"light".equals(appearance);
+            float pr=Math.min(1f,t/FLY);
+            float camZ=(DIST-2.6f)*(0.55f*pr+0.45f*(1-(1-pr)*(1-pr)));
+            float camX=splashX(pr);
+            float camH=1.3f+4.7f*(1-(float)Math.exp(-6*pr))-3.6f*(float)Math.pow(Math.max(0,(pr-.6f)/.4f),2);
+            float roll=-1.4f*(splashX(Math.min(1f,pr+.01f))-splashX(Math.max(0f,pr-.01f)))/.02f;
+            float f=w*F_LEN;
+            float horizon=h*(.60f-.14f*ease(pr/.5f)+.07f*ease((pr-.5f)/.5f));
+            float discZ=Math.min(DIST-.05f,camZ+3.2f),discX=camX,discH=camH-.95f;
+            boolean atChains=discZ>=DIST-.06f;
+            if(atChains&&hitTime<0)hitTime=t;
+            float sx0=0,sy0=0;
+            if(hitTime>=0){
+                float k=Math.max(0,1-(t-hitTime)/500f);
+                sx0=(float)Math.sin(t/38f)*dp(4)*k;sy0=(float)Math.cos(t/31f)*dp(3)*k;
+                discH=Math.max(1.05f,1.45f-.4f*ease((t-hitTime-120f)/420f));
+                discX=camX*(1-ease((t-hitTime)/300f));
+                roll*=Math.max(0,1-(t-hitTime)/300f);
+            }
+            if(t>FLY){camZ=DIST-2.6f;camX=0;camH=2.39f;roll=0;}
+            c.save();
+            c.translate(sx0,sy0);
+            c.rotate(roll,w/2,h/2);
+            p.setStyle(Paint.Style.FILL);
+            int sky1=dark?0xFF0D1B2E:0xFF8EC9F0,sky2=dark?0xFF22405E:0xFFDCEEFA;
+            float big=h*.6f;
+            p.setColor(sky1);c.drawRect(-w,-big,2*w,horizon,p);
+            p.setColor(sky2);c.drawRect(-w,horizon-h*.12f,2*w,horizon,p);
+            p.setColor(dark?0xFF1B3B28:0xFF9ED08F);c.drawRect(-w,horizon,2*w,h+big,p);
+            p.setColor(dark?0xFF2A5A3A:0xFFB9E3A8);
+            Path fw=new Path();
+            float nearD=.6f,farD=DIST+10-camZ;
+            fw.moveTo(w/2+(-6f-camX)*f/nearD,horizon+camH*f/nearD);
+            fw.lineTo(w/2+(-6f-camX)*f/farD,horizon+camH*f/farD);
+            fw.lineTo(w/2+(6f-camX)*f/farD,horizon+camH*f/farD);
+            fw.lineTo(w/2+(6f-camX)*f/nearD,horizon+camH*f/nearD);
+            fw.close();c.drawPath(fw,p);
+            float bd=DIST-camZ;
+            float bsc=f/bd,bx=w/2+(0-camX)*bsc,base=horizon+camH*bsc;
+            float topY=base-1.9f*bsc,botY=base-1.05f*bsc;
+            p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+            p.setColor(dark?0xFFB0BAC4:0xFF59636E);
+            p.setStrokeWidth(Math.max(dp(1)*1.5f,.12f*bsc));
+            c.drawLine(bx,base,bx,base-2.3f*bsc,p);
+            p.setStyle(Paint.Style.FILL);p.setColor(primary);
+            c.drawOval(new android.graphics.RectF(bx-.4f*bsc,botY-.05f*bsc,bx+.4f*bsc,botY+.13f*bsc),p);
+            float dz=discZ-camZ;
+            float dsc=f/Math.max(.5f,dz);
+            float dx=w/2+(discX-camX)*dsc,dy=horizon+(camH-discH)*dsc;
+            float tilt=(hitTime>=0)?(float)Math.sin((t-hitTime)/45f)*14f*Math.max(0,1-(t-hitTime)/450f):-roll*.6f+(float)Math.sin(t/230f)*3f;
+            float drx=.45f*dsc;
+            if(!atChains){drawChains(c,bx,topY,botY,bsc,t,dark);drawDisc(c,dx,dy,drx,tilt,t);}
+            else{drawDisc(c,dx,dy,drx,tilt,t);drawChains(c,bx,topY,botY,bsc,t,dark);}
+            c.restore();
+            if(t<FLY){
+                p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+                for(int i=0;i<32;i++){
+                    float ang=(float)(i*Math.PI*2/32+(i%3)*.11),ph=((t/(180f+(i%4)*40f)+i*.37f)%1f);
+                    float r0=w*(.30f+ph*.75f),len=dp(14)+ph*dp(70);
+                    p.setColor(0xFFFFFFFF);p.setAlpha((int)(120*Math.sin(Math.PI*ph)));p.setStrokeWidth(dp(1)*(1+(i%2)*.6f));
+                    float cx=w/2,cy=h*.52f;
+                    c.drawLine(cx+(float)Math.cos(ang)*r0,cy+(float)Math.sin(ang)*r0*1.3f,cx+(float)Math.cos(ang)*(r0+len),cy+(float)Math.sin(ang)*(r0+len)*1.3f,p);
+                }
+                p.setAlpha(255);p.setStyle(Paint.Style.FILL);
+            }
+            float ta=ease((t-FLY)/700f);
+            if(ta>0){
+                p.setStyle(Paint.Style.FILL);p.setColor(0x66000000);p.setAlpha((int)(110*ta));
+                c.drawRect(0,h*.80f,w,h*.92f,p);
+                p.setColor(0xFFFFFFFF);p.setAlpha((int)(255*ta));
+                p.setTextAlign(Paint.Align.CENTER);p.setTextSize(dp(34));p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                c.drawText("DiscFlight",w/2,h*.88f,p);
+                p.setAlpha(255);p.setTextAlign(Paint.Align.LEFT);
+            }
+            if(t>=TOTAL)finish2();
+            if(!done)postInvalidateOnAnimation();
+        }
     }
 
     private void showPage(String next) {
