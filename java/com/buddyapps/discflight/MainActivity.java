@@ -28,6 +28,7 @@ import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -81,11 +82,19 @@ public class MainActivity extends Activity {
     private int primaryText;
     private String appearance = "light";
 
+    private static class FriendBag {
+        String name;
+        ArrayList<Disc> discs=new ArrayList<>();
+        FriendBag(String name) { this.name=name; }
+    }
+
     private static class FriendProfile {
         String username,name;
         double averageFeet,bestFeet;
         int armSpeedMph;
         ArrayList<String> bags;
+        ArrayList<FriendBag> bagData=new ArrayList<>();
+        long updatedAt;
         FriendProfile(String username,String name,double averageFeet,double bestFeet,int armSpeedMph,
                       ArrayList<String> bags) {
             this.username=username;this.name=name;this.averageFeet=averageFeet;
@@ -616,7 +625,12 @@ public class MainActivity extends Activity {
             friendCard.addView(smallText("@"+friend.username));
             friendCard.addView(smallText("Average "+formatWeight(friend.averageFeet)+" ft  ·  Best "+
                 formatWeight(friend.bestFeet)+" ft  ·  Arm speed "+friend.armSpeedMph+" mph"));
-            for(String bag:friend.bags)friendCard.addView(smallText(bag));
+            int friendDiscCount=0;
+            for(FriendBag fb:friend.bagData)friendDiscCount+=fb.discs.size();
+            friendCard.addView(smallText(friend.bagData.isEmpty()?"Tap to view. Ask them to re-share to see their discs and compare flights.":
+                friend.bagData.size()+" bag"+(friend.bagData.size()==1?"":"s")+" · "+friendDiscCount+" discs  ›  tap to view and compare"));
+            friendCard.addView(smallText(updatedText(friend)));
+            friendCard.setOnClickListener(v->showFriendPage(friend));
             TextView remove=linkButton("Remove friend");
             remove.setOnClickListener(v->new AlertDialog.Builder(this)
                 .setTitle("Remove "+friend.name+"?")
@@ -633,6 +647,153 @@ public class MainActivity extends Activity {
             friendsCard.addView(friendCard,friendParams);
         }
         content.addView(friendsCard,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    private String describeFriendChanges(FriendProfile old,FriendProfile next) {
+        HashSet<String> before=new HashSet<>();
+        for(FriendBag fb:old.bagData)for(Disc d:fb.discs)before.add(d.key());
+        StringBuilder added=new StringBuilder();
+        int count=0;
+        for(FriendBag fb:next.bagData)for(Disc d:fb.discs)
+            if(!before.contains(d.key())&&count++<8)added.append("\n+ ").append(d.brand).append(" ").append(d.name);
+        if(count==0)return "No new discs. Stats and bags will be refreshed.";
+        return count+" new disc"+(count==1?"":"s")+":"+added+(count>8?"\n…and "+(count-8)+" more":"");
+    }
+
+    private String updatedText(FriendProfile f) {
+        if(f.updatedAt==0)return "Last updated: unknown. Ask them to share again for new discs.";
+        return "Last updated "+android.text.format.DateUtils.getRelativeTimeSpanString(f.updatedAt,System.currentTimeMillis(),
+            android.text.format.DateUtils.MINUTE_IN_MILLIS)+". New discs show up when they share again.";
+    }
+
+    private void showFriendPage(final FriendProfile friend) {
+        content.removeAllViews();
+        addTitle(friend.name,"@"+friend.username);
+        TextView back=linkButton("‹  Profile");
+        back.setOnClickListener(v->showProfile());
+        content.addView(back,matchWrap(dp(44)));
+        LinearLayout stats=card();
+        stats.addView(cardLabel("PLAYER CARD"));
+        TextView line=new TextView(this);
+        line.setTextColor(INK);line.setTextSize(16);line.setTypeface(null,1);
+        line.setText("Avg "+formatWeight(friend.averageFeet)+" ft  ·  Best "+formatWeight(friend.bestFeet)+
+            " ft  ·  "+friend.armSpeedMph+" mph");
+        stats.addView(line);
+        stats.addView(smallText("You: avg "+formatWeight(prefs.getFloat("player_average_feet",0))+" ft  ·  best "+
+            formatWeight(prefs.getFloat("player_best_feet",0))+" ft  ·  "+prefs.getInt("player_arm_speed_mph",55)+" mph"));
+        stats.addView(smallText(updatedText(friend)));
+        content.addView(stats,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+        if(friend.bagData.isEmpty()) {
+            LinearLayout old=card();
+            old.addView(cardLabel("BAGS"));
+            for(String bag:friend.bags)old.addView(smallText(bag));
+            old.addView(smallText("This profile was shared by an older version. Ask "+friend.name+" to share again to see full disc cards and compare flight paths."));
+            content.addView(old,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+            return;
+        }
+        final ArrayList<Disc> all=new ArrayList<>();
+        for(FriendBag fb:friend.bagData)for(Disc d:fb.discs)all.add(d);
+        ArrayList<String> choices=new ArrayList<>();
+        choices.add("All bags ("+all.size()+" discs)");
+        for(FriendBag fb:friend.bagData)choices.add(fb.name+" ("+fb.discs.size()+")");
+        Spinner bagPick=new Spinner(this);
+        bagPick.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,choices));
+        LinearLayout pickCard=card();
+        pickCard.addView(cardLabel("FLIGHT PATHS FOR"));
+        pickCard.addView(bagPick,matchWrap(dp(46)));
+        content.addView(pickCard,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+        final FlightView graph=new FlightView(this);
+        graph.setBackground(round(SURFACE,dp(24)));
+        LinearLayout.LayoutParams gp=matchWrap(dp(440));
+        gp.topMargin=dp(10);
+        content.addView(graph,gp);
+        content.addView(smallText("Red = release and straight • orange = turn • yellow = fade. Drawn at "+friend.name+"'s arm speed ("+friend.armSpeedMph+" mph)."));
+        bagPick.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(AdapterView<?> parent,View v,int pos,long id) {
+                ArrayList<Disc> shown=new ArrayList<>();
+                if(pos==0)shown.addAll(all);else shown.addAll(friend.bagData.get(pos-1).discs);
+                graph.setDiscs(shown,friend.armSpeedMph,leftHanded);
+            }
+            public void onNothingSelected(AdapterView<?> parent) {}
+        });
+        Button compare=primaryButton("Compare flight paths with my discs");
+        compare.setOnClickListener(v->showFriendCompare(friend,null));
+        LinearLayout.LayoutParams cp=matchWrap(dp(52));
+        cp.topMargin=dp(12);
+        content.addView(compare,cp);
+        for(FriendBag fb:friend.bagData) {
+            addSectionHeading(fb.name+"  ·  "+fb.discs.size());
+            for(final Disc d:fb.discs) {
+                View card=discDetailCard(d,null,()->showFriendCompare(friend,d));
+                content.addView(card,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+        }
+        TextView hint=smallText("Tap a disc to compare it against your own discs.");
+        hint.setPadding(dp(4),dp(10),dp(4),0);
+        content.addView(hint);
+    }
+
+    private void showFriendCompare(final FriendProfile friend,Disc start) {
+        content.removeAllViews();
+        addTitle("Compare with "+friend.name,"Flights are drawn at your arm speed so the discs are compared fairly.");
+        TextView back=linkButton("‹  "+friend.name+"'s bags");
+        back.setOnClickListener(v->showFriendPage(friend));
+        content.addView(back,matchWrap(dp(44)));
+        final ArrayList<Disc> theirs=new ArrayList<>();
+        for(FriendBag fb:friend.bagData)for(Disc d:fb.discs)theirs.add(d);
+        final ArrayList<Disc> mine=new ArrayList<>(discs);
+        final ArrayList<Disc> picked=new ArrayList<>();
+        if(start!=null)picked.add(start);
+        else if(!theirs.isEmpty())picked.add(theirs.get(0));
+        final FlightView graph=new FlightView(this);
+        graph.setBackground(round(SURFACE,dp(24)));
+        LinearLayout.LayoutParams gp=matchWrap(dp(440));
+        gp.topMargin=dp(6);
+        content.addView(graph,gp);
+        final TextView legend=smallText("");
+        legend.setPadding(dp(6),dp(6),dp(6),dp(8));
+        content.addView(legend);
+        final Runnable refresh=()->{
+            int mph=prefs.getInt("player_arm_speed_mph",55);
+            graph.setDiscs(picked,mph,leftHanded);
+            SpannableStringBuilder text=new SpannableStringBuilder();
+            for(int i=0;i<picked.size();i++) {
+                Disc item=picked.get(i);
+                if(text.length()>0)text.append("\n");
+                int from=text.length();
+                text.append("● ");
+                text.setSpan(new ForegroundColorSpan(comparisonColor(i)),from,text.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                text.append((theirs.contains(item)?friend.name+": ":"You: ")+item.brand+" "+item.name+"  ·  "+
+                    item.flightNumbers()+" "+item.stabilityShort()+"  ·  "+estimateFeet(item,mph)+" ft");
+            }
+            if(picked.isEmpty())text.append("Tick discs below to draw their flights.");
+            legend.setText(text);
+        };
+        addCompareList(friend.name+"'s discs",theirs,picked,refresh);
+        addCompareList("My discs",mine,picked,refresh);
+        refresh.run();
+    }
+
+    private void addCompareList(String title,ArrayList<Disc> list,final ArrayList<Disc> picked,final Runnable refresh) {
+        addSectionHeading(title);
+        if(list.isEmpty()) {
+            content.addView(smallText("No discs yet."));
+            return;
+        }
+        LinearLayout box=card();
+        for(final Disc d:list) {
+            CheckBox check=new CheckBox(this);
+            check.setText(d.brand+" "+d.name+"  ("+d.flightNumbers()+") "+d.stabilityShort());
+            check.setTextColor(INK);
+            check.setChecked(picked.contains(d));
+            check.setOnCheckedChangeListener((b,on)->{
+                if(on&&!picked.contains(d))picked.add(d);
+                else if(!on)picked.remove(d);
+                refresh.run();
+            });
+            box.addView(check);
+        }
+        content.addView(box,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     private ArrayList<Disc> discsInBag(Bag bag) {
@@ -723,7 +884,7 @@ public class MainActivity extends Activity {
 
     private String profilePayload() throws org.json.JSONException {
         JSONObject profile=new JSONObject();
-        profile.put("version",1);
+        profile.put("version",2);
         profile.put("username",prefs.getString("player_username",""));
         profile.put("name",prefs.getString("player_name","Player"));
         profile.put("averageFeet",prefs.getFloat("player_average_feet",0));
@@ -735,25 +896,60 @@ public class MainActivity extends Activity {
             JSONObject item=new JSONObject();
             item.put("name",bag.name);
             JSONArray bagDiscs=new JSONArray();
+            JSONArray bagDiscData=new JSONArray();
             for(Disc disc:discsInBag(bag)) {
                 assigned.add(disc.key());
+                bagDiscData.put(discJson(disc));
                 bagDiscs.put(disc.brand+" "+disc.name+" · "+disc.plastic+" · "+
                     disc.flightNumbers());
             }
             item.put("discs",bagDiscs);
+            item.put("discData",bagDiscData);
             sharedBags.put(item);
         }
         JSONArray unassigned=new JSONArray();
-        for(Disc disc:discs)if(!assigned.contains(disc.key()))
+        JSONArray unassignedData=new JSONArray();
+        for(Disc disc:discs)if(!assigned.contains(disc.key())) {
             unassigned.put(disc.brand+" "+disc.name+" · "+disc.plastic+" · "+disc.flightNumbers());
+            unassignedData.put(discJson(disc));
+        }
         if(unassigned.length()>0) {
             JSONObject item=new JSONObject();
             item.put("name","Collection (not assigned to a bag)");
             item.put("discs",unassigned);
+            item.put("discData",unassignedData);
             sharedBags.put(item);
         }
         profile.put("bags",sharedBags);
-        return PROFILE_PREFIX+profile.toString();
+        String name=prefs.getString("player_name","Player");
+        String card=name+" (@"+prefs.getString("player_username","")+") on DiscFlight\n"+
+            "Average "+formatWeight(prefs.getFloat("player_average_feet",0))+" ft · Best "+
+            formatWeight(prefs.getFloat("player_best_feet",0))+" ft · Arm speed "+
+            prefs.getInt("player_arm_speed_mph",55)+" mph\n"+
+            "Open DiscFlight, tap Profile > Add friend, and paste this message to see their bag and compare flights.\n\n";
+        return card+PROFILE_PREFIX+profile.toString();
+    }
+
+    private JSONObject discJson(Disc d) throws org.json.JSONException {
+        JSONObject o=new JSONObject();
+        o.put("brand",d.brand);o.put("name",d.name);o.put("plastic",d.plastic);o.put("color",d.color);
+        o.put("weight",d.weight);o.put("speed",d.speed);o.put("glide",d.glide);
+        o.put("turn",d.turn);o.put("fade",d.fade);o.put("stability",d.stability);
+        return o;
+    }
+
+    private Disc discFromJson(JSONObject o) {
+        if(o==null)return null;
+        double speed=o.optDouble("speed",Double.NaN),glide=o.optDouble("glide",Double.NaN);
+        double turn=o.optDouble("turn",Double.NaN),fade=o.optDouble("fade",Double.NaN);
+        String brand=o.optString("brand","").trim(),name=o.optString("name","").trim();
+        if(brand.isEmpty()||name.isEmpty()||Double.isNaN(speed)||Double.isNaN(glide)||Double.isNaN(turn)||Double.isNaN(fade))return null;
+        speed=Math.max(1,Math.min(14.5,speed));glide=Math.max(1,Math.min(7,glide));
+        turn=Math.max(-5,Math.min(1,turn));fade=Math.max(0,Math.min(5,fade));
+        Disc d=new Disc(brand,name,o.optString("plastic","Unspecified"),o.optString("color","Unknown"),
+            o.optDouble("weight",175),speed,glide,turn,fade);
+        d.stability=Math.max(-1,Math.min(1,o.optInt("stability",0)));
+        return d;
     }
 
     private void promptImportProfile() {
@@ -785,13 +981,16 @@ public class MainActivity extends Activity {
             toast("That is your own username.");
             return;
         }
-        for(FriendProfile friend:friends) {
-            if(friend.username.equalsIgnoreCase(username)) {
-                showFriendComparison(friend);
-                return;
+        FriendProfile pasted=parseFriendProfile(sharedText);
+        if(pasted==null||!pasted.username.equalsIgnoreCase(username)) {
+            for(FriendProfile friend:friends) {
+                if(friend.username.equalsIgnoreCase(username)) {
+                    showFriendPage(friend);
+                    return;
+                }
             }
         }
-        FriendProfile profile=parseFriendProfile(sharedText);
+        FriendProfile profile=pasted;
         if(profile==null) {
             toast("No saved profile for @"+username+". Ask them to share their profile and paste it here.");
             return;
@@ -830,6 +1029,16 @@ public class MainActivity extends Activity {
             toast("That text isn't a valid DiscFlight profile.");
             return;
         }
+        FriendProfile existing=null;
+        for(FriendProfile f:friends)if(f.username.equalsIgnoreCase(profile.username))existing=f;
+        if(existing!=null) {
+            new AlertDialog.Builder(this).setTitle("Update "+existing.name+"'s profile?")
+                .setMessage(describeFriendChanges(existing,profile))
+                .setNegativeButton("Cancel",null)
+                .setPositiveButton("Update",(dialog,which)->saveFriend(profile))
+                .show();
+            return;
+        }
         new AlertDialog.Builder(this).setTitle("Add "+profile.name+" (@"+profile.username+") as a friend?")
             .setMessage("Average: "+formatWeight(profile.averageFeet)+" ft\nPersonal best: "+
                 formatWeight(profile.bestFeet)+" ft\nArm speed: "+profile.armSpeedMph+
@@ -840,10 +1049,11 @@ public class MainActivity extends Activity {
     }
 
     private FriendProfile parseFriendProfile(String text) {
-        if(text==null||!text.startsWith(PROFILE_PREFIX))return null;
+        int start=text==null?-1:text.indexOf(PROFILE_PREFIX);
+        if(start<0)return null;
         try {
-            JSONObject profile=new JSONObject(text.substring(PROFILE_PREFIX.length()).trim());
-            if(profile.optInt("version")!=1)return null;
+            JSONObject profile=new JSONObject(text.substring(start+PROFILE_PREFIX.length()).trim());
+            if(profile.optInt("version")<1||profile.optInt("version")>2)return null;
             String name=profile.optString("name","").trim();
             String username=profile.optString("username","").trim();
             double average=parseProfileDistance(Double.toString(profile.optDouble("averageFeet",Double.NaN)));
@@ -853,10 +1063,18 @@ public class MainActivity extends Activity {
             if(name.isEmpty()||!validUsername(username)||Double.isNaN(average)||
                 Double.isNaN(best)||armSpeed<20||armSpeed>80)return null;
             ArrayList<String> sharedBags=new ArrayList<>();
+            ArrayList<FriendBag> sharedBagData=new ArrayList<>();
             JSONArray bags=profile.optJSONArray("bags");
             if(bags!=null)for(int i=0;i<bags.length();i++) {
                 JSONObject bag=bags.optJSONObject(i);
                 if(bag==null)continue;
+                FriendBag friendBag=new FriendBag(bag.optString("name","Bag"));
+                JSONArray data=bag.optJSONArray("discData");
+                if(data!=null)for(int j=0;j<data.length();j++) {
+                    Disc parsed=discFromJson(data.optJSONObject(j));
+                    if(parsed!=null)friendBag.discs.add(parsed);
+                }
+                if(!friendBag.discs.isEmpty())sharedBagData.add(friendBag);
                 JSONArray contents=bag.optJSONArray("discs");
                 StringBuilder line=new StringBuilder(bag.optString("name","Bag")).append(": ");
                 if(contents!=null)for(int j=0;j<contents.length();j++) {
@@ -865,7 +1083,9 @@ public class MainActivity extends Activity {
                 }
                 sharedBags.add(line.toString());
             }
-            return new FriendProfile(username,name,average,best,armSpeed,sharedBags);
+            FriendProfile result=new FriendProfile(username,name,average,best,armSpeed,sharedBags);
+            result.bagData=sharedBagData;
+            return result;
         } catch(org.json.JSONException e) {
             return null;
         }
@@ -876,6 +1096,7 @@ public class MainActivity extends Activity {
             toast("You can't add your own profile as a friend.");
             return;
         }
+        profile.updatedAt=System.currentTimeMillis();
         for(int i=0;i<friends.size();i++) {
             if(friends.get(i).username.equalsIgnoreCase(profile.username)) {
                 friends.set(i,profile);
@@ -901,9 +1122,20 @@ public class MainActivity extends Activity {
                 profile.put("averageFeet",friend.averageFeet);
                 profile.put("bestFeet",friend.bestFeet);
                 profile.put("armSpeedMph",friend.armSpeedMph);
+                profile.put("updatedAt",friend.updatedAt);
                 JSONArray bags=new JSONArray();
                 for(String bag:friend.bags)bags.put(bag);
                 profile.put("bags",bags);
+                JSONArray bagData=new JSONArray();
+                for(FriendBag fb:friend.bagData) {
+                    JSONObject item=new JSONObject();
+                    item.put("name",fb.name);
+                    JSONArray list=new JSONArray();
+                    for(Disc disc:fb.discs)list.put(discJson(disc));
+                    item.put("discData",list);
+                    bagData.put(item);
+                }
+                profile.put("bagData",bagData);
                 profiles.put(profile);
             }
             prefs.edit().putString("friend_profiles",profiles.toString()).apply();
@@ -1699,7 +1931,7 @@ public class MainActivity extends Activity {
                     estimate.setText("Estimated carry at "+mph+" mph");
                     comparisonLegend.setText(legend);
                     comparisonLegend.setVisibility(View.VISIBLE);
-                    compare.setText(compareAll?"Comparing all discs":"Comparing "+flightDiscs.size()+" discs");
+                    compare.setText(compareAll?"Mapping all discs":"Comparing "+flightDiscs.size()+" discs");
                 } else {
                     numbersHead.setText("FLIGHT NUMBERS");
                     numbersValue.setText(d.flightNumbers());
@@ -1818,27 +2050,74 @@ public class MainActivity extends Activity {
         return palette[index%palette.length];
     }
 
+    private boolean compareByFlight=false;
+
     private void showCompareDialog() {
-        final String[] names=new String[discs.size()];
-        final boolean[] checked=new boolean[discs.size()];
-        for(int i=0;i<discs.size();i++) {
-            Disc d=discs.get(i);
+        final HashSet<String> selected=new HashSet<>(comparisonKeys);
+        if(compareAll)for(Disc d:discs)selected.add(d.key());
+        showCompareDialog(selected);
+    }
+
+    private void showCompareDialog(final HashSet<String> selected) {
+        final ArrayList<Disc> sorted=new ArrayList<>(discs);
+        java.util.Collections.sort(sorted,(x,y)->{
+            if(compareByFlight) {
+                int c=Double.compare(x.speed,y.speed);
+                if(c==0)c=Double.compare(y.glide,x.glide);
+                if(c==0)c=Double.compare(x.turn,y.turn);
+                if(c==0)c=Double.compare(x.fade,y.fade);
+                if(c!=0)return c;
+            }
+            int c=naturalCompare(x.name,y.name);
+            return c!=0?c:naturalCompare(x.brand,y.brand);
+        });
+        final String[] names=new String[sorted.size()];
+        final boolean[] checked=new boolean[sorted.size()];
+        for(int i=0;i<sorted.size();i++) {
+            Disc d=sorted.get(i);
             names[i]=d.brand+" "+d.name+"  ("+d.flightNumbers()+")";
-            checked[i]=compareAll||comparisonKeys.contains(d.key());
+            checked[i]=selected.contains(d.key());
         }
+        final AlertDialog[] holder=new AlertDialog[1];
+        LinearLayout header=new LinearLayout(this);
+        header.setOrientation(LinearLayout.VERTICAL);
+        header.setPadding(dp(20),dp(16),dp(20),dp(8));
+        TextView headerTitle=new TextView(this);
+        headerTitle.setText("Compare disc flights");
+        headerTitle.setTextColor(INK);headerTitle.setTextSize(20);headerTitle.setTypeface(null,1);
+        header.addView(headerTitle);
+        Button mapAll=primaryButton("Map All Discs");
+        mapAll.setOnClickListener(v->{
+            comparisonKeys.clear();compareAll=true;
+            holder[0].dismiss();showFlight();
+        });
+        LinearLayout.LayoutParams mapParams=matchWrap(dp(50));
+        mapParams.topMargin=dp(10);
+        header.addView(mapAll,mapParams);
+        Button sort=secondaryButton(compareByFlight?"Sorted by flight numbers (tap for A–Z)":"Sorted A–Z (tap for flight numbers)");
+        sort.setOnClickListener(v->{
+            HashSet<String> keep=new HashSet<>();
+            for(int i=0;i<sorted.size();i++)if(checked[i])keep.add(sorted.get(i).key());
+            compareByFlight=!compareByFlight;
+            holder[0].dismiss();
+            showCompareDialog(keep);
+        });
+        LinearLayout.LayoutParams sortParams=matchWrap(dp(46));
+        sortParams.topMargin=dp(6);
+        header.addView(sort,sortParams);
+        if(compareByFlight)header.addView(smallText("Lowest speed first; same speed: higher glide first, then more understable."));
         AlertDialog dialog=new AlertDialog.Builder(this)
-            .setTitle("Compare disc flights")
+            .setCustomTitle(header)
             .setMultiChoiceItems(names,checked,(d,which,isChecked)->checked[which]=isChecked)
             .setNegativeButton("Cancel",null)
             .setPositiveButton("Compare selected",(d,w)->{
                 comparisonKeys.clear();
-                for(int i=0;i<discs.size();i++)if(checked[i])comparisonKeys.add(discs.get(i).key());
+                for(int i=0;i<sorted.size();i++)if(checked[i])comparisonKeys.add(sorted.get(i).key());
                 compareAll=false;
                 showFlight();
             })
-            .setNeutralButton("Compare all",(d,w)->{
-                comparisonKeys.clear();compareAll=true;showFlight();
-            }).create();
+            .create();
+        holder[0]=dialog;
         dialog.show();
     }
 
@@ -2871,9 +3150,22 @@ public class MainActivity extends Activity {
                 String friendName=profile.optString("name","Friend");
                 String friendUsername=profile.optString("username","");
                 if(!validUsername(friendUsername))friendUsername=fallbackUsername(friendName);
-                friends.add(new FriendProfile(friendUsername,friendName,
+                FriendProfile loaded=new FriendProfile(friendUsername,friendName,
                     profile.optDouble("averageFeet",0),profile.optDouble("bestFeet",0),
-                    profile.optInt("armSpeedMph",55),sharedBags));
+                    profile.optInt("armSpeedMph",55),sharedBags);
+                loaded.updatedAt=profile.optLong("updatedAt",0);
+                JSONArray bagData=profile.optJSONArray("bagData");
+                if(bagData!=null)for(int j=0;j<bagData.length();j++) {
+                    JSONObject item=bagData.getJSONObject(j);
+                    FriendBag fb=new FriendBag(item.optString("name","Bag"));
+                    JSONArray list=item.optJSONArray("discData");
+                    if(list!=null)for(int k=0;k<list.length();k++) {
+                        Disc parsed=discFromJson(list.optJSONObject(k));
+                        if(parsed!=null)fb.discs.add(parsed);
+                    }
+                    loaded.bagData.add(fb);
+                }
+                friends.add(loaded);
             }
         } catch(Exception e) {
             toast("Some saved data couldn't be loaded.");
@@ -3095,7 +3387,9 @@ public class MainActivity extends Activity {
         }
     }
 
-    private View discDetailCard(final Disc d,final Bag fromBag) {
+    private View discDetailCard(final Disc d,final Bag fromBag) { return discDetailCard(d,fromBag,null); }
+
+    private View discDetailCard(final Disc d,final Bag fromBag,final Runnable onTap) {
         LinearLayout row=card();
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -3127,6 +3421,10 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams tl=new LinearLayout.LayoutParams(dp(74),dp(100));
         tl.leftMargin=dp(10);
         row.addView(thumbnail,tl);
+        if(onTap!=null) {
+            row.setOnClickListener(v->onTap.run());
+            return row;
+        }
         row.setOnClickListener(v->{
             if(fromBag!=null)currentBag=fromBag.name;
             focusDiscKey=d.key();
