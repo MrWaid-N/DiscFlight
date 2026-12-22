@@ -121,11 +121,12 @@ public class MainActivity extends Activity {
         }
         // Stability notch for this plastic: -1 understable, 0 as rated, +1 overstable.
         // Very understable ratings are rarely seen in real flights: -5 turn typically flies like -3 with more fade.
-        double fieldTurn() { return turn>=-2.5?turn:-2.5+(turn+2.5)*.2; }
+        double fieldTurn() { return turn>=-2.5?turn:-2.5+(turn+2.5)*.45; }
         double fieldFade() { return fade+(turn<=-4?1:turn<=-3?.5:0); }
         boolean ratingAdjusted() { return turn<=-3; }
-        double effectiveTurn() { return Math.max(-5,Math.min(1,fieldTurn()+stability)); }
-        double effectiveFade() { return Math.max(0,fieldFade()+stability*.5); }
+        // Overstable never adds counter-turn: it keeps the disc's turn and only strengthens (and starts earlier) the fade.
+        double effectiveTurn() { return Math.max(-5,Math.min(1,fieldTurn()+(stability<0?stability:0))); }
+        double effectiveFade() { return Math.max(0,fieldFade()+(stability>0?1.0:stability*.5)); }
         String stabilityShort() { return stability<0?"US":stability>0?"OS":"S"; }
         String stabilityLabel() {
             return stability<0?"Understable":stability>0?"Overstable":"Neutral";
@@ -1805,11 +1806,11 @@ public class MainActivity extends Activity {
             android.R.layout.simple_spinner_item,choices) {
             @Override public View getView(int position,View convertView,ViewGroup parent) {
                 Disc d=getItem(position);
-                return discRow(d.brand,d.name,d.plastic,d.flightNumbers(),d.color);
+                return discRow(d.brand,d.name,d.plastic,d.flightNumbers()+" "+d.stabilityShort(),d.color);
             }
             @Override public View getDropDownView(int position,View convertView,ViewGroup parent) {
                 Disc d=getItem(position);
-                return discRow(d.brand,d.name,d.plastic,d.flightNumbers(),d.color);
+                return discRow(d.brand,d.name,d.plastic,d.flightNumbers()+" "+d.stabilityShort(),d.color);
             }
         };
         discAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
@@ -1934,7 +1935,7 @@ public class MainActivity extends Activity {
                     compare.setText(compareAll?"Mapping all discs":"Comparing "+flightDiscs.size()+" discs");
                 } else {
                     numbersHead.setText("FLIGHT NUMBERS");
-                    numbersValue.setText(d.flightNumbers());
+                    numbersValue.setText(d.flightNumbers()+"   "+d.stabilityShort()+" ("+d.stabilityLabel()+")");
                     estimate.setText("Illustrative carry  •  "+estimateFeet(d,mph)+" ft  ·  "+
                         estimatedFinish(d,mph,leftHanded));
                     comparisonLegend.setVisibility(View.GONE);
@@ -1976,7 +1977,7 @@ public class MainActivity extends Activity {
     private String releaseGuide(Disc d,int mph) {
         double power=armSpeedRatio(d,mph);
         double t=d.effectiveTurn()*Math.pow(power,1.2);
-        double f=d.effectiveFade()*Math.max(.65,1.10-power*.25);
+        double f=d.effectiveFade()*fadeFactor(power);
         String turnDir=leftHanded?"left":"right",fadeDir=leftHanded?"right":"left";
         int recommended=(int)Math.round(d.speed*3+27);
         double average=prefs.getFloat("player_average_feet",0);
@@ -2000,6 +2001,10 @@ public class MainActivity extends Activity {
             g.append("Rated ").append(formatFlightValue(d.turn)).append(" turn, but real flights rarely turn that much. Most throws fly closer to ")
                 .append(formatFlightValue(Math.round(d.fieldTurn()*2)/2.0)).append(" turn with about ")
                 .append(formatFlightValue(Math.round(d.fieldFade()*2)/2.0)).append(" fade, and plastic stability can move it either way. Use the stability setting if yours flies differently.\n");
+        if(d.stability>0&&d.fieldTurn()<=-1)
+            g.append("Marked overstable: it keeps its turn, but pulls out of the turn sooner and starts a stronger fade ").append(fadeDir).append(" earlier.\n");
+        else if(d.stability>0)
+            g.append("Marked overstable: no extra turn, just a stronger fade ").append(fadeDir).append(".\n");
         g.append("\nFLAT RELEASE\n");
         if(d.speed<=3) {
             g.append("Flies straight and floats with very little turn or fade. It is dependable for touch shots, and a hard throw will still fade ").append(fadeDir).append(" at the end.\n");
@@ -2023,7 +2028,7 @@ public class MainActivity extends Activity {
         else g.append("Fades ").append(fadeDir).append(" sooner and finishes ").append(fadeDir).append(" of where a flat throw lands, with a bit less distance. Add more tilt for more ").append(fadeDir).append(" finish.\n");
         g.append("\nANHYZER RELEASE (slight tilt)\n");
         if(t<=-2.5) g.append("Turns hard ").append(turnDir).append(" and holds that angle for most of the flight, with little or no fade back.\n");
-        else if(t<=-1.2) g.append("Turns ").append(turnDir).append(" and holds the line much longer, with the fade ").append(fadeDir).append(" delayed to the very end.\n");
+        else if(t<=-1.2) g.append("Turns ").append(turnDir).append(" and holds that angle. Because it is understable, it will most often reach the ground before the fade ever starts; with extra speed it may flex out and fade ").append(fadeDir).append(" very late.\n");
         else if(f>=3) g.append("Starts ").append(turnDir).append(" and flies straight to a gentle ").append(turnDir).append(" line, then fades back ").append(fadeDir).append(" late. It is a good shape for a controlled S-curve.\n");
         else g.append("Drifts ").append(turnDir).append(" and holds it longer, then fades back ").append(fadeDir).append(" late and softly.\n");
         if(t<=-2.5) {
@@ -2133,9 +2138,14 @@ public class MainActivity extends Activity {
 
     private int estimateLateralFeet(Disc d,int mph) {
         double power=armSpeedRatio(d,mph);
-        double turnFeet=-d.effectiveTurn()*Math.pow(power,1.2)*6.5;
-        double fadeFeet=d.effectiveFade()*Math.max(.65,1.10-power*.25)*10;
+        double turnFeet=-d.effectiveTurn()*Math.pow(power,1.2)*8.5;
+        double fadeFeet=d.effectiveFade()*fadeFactor(power)*11;
         return (int)Math.round(turnFeet-fadeFeet);
+    }
+
+    // Under-powered throws lose speed early and fade harder; overpowered throws hold the line a little longer.
+    private double fadeFactor(double power) {
+        return power<1?Math.min(1.5,1+(1-power)*.9):Math.max(.78,1-(power-1)*.6);
     }
 
     private double armSpeedRatio(Disc disc,int mph) {
@@ -3340,10 +3350,10 @@ public class MainActivity extends Activity {
         float endY=startY-(startY-top)*normalized;
         double power=armSpeedRatio(disc,mph);
         float handDirection=leftHanded?-1f:1f;
-        float turnOffset=(float)(-disc.effectiveTurn()*Math.pow(power,1.2)*6.5)*feetScale*handDirection;
-        float fadeOffset=(float)(-disc.effectiveFade()*Math.max(.65,1.10-power*.25)*10)*feetScale*handDirection;
+        float turnOffset=(float)(-disc.effectiveTurn()*Math.pow(power,1.2)*8.5)*feetScale*handDirection;
+        float fadeOffset=(float)(-disc.effectiveFade()*fadeFactor(power)*11)*feetScale*handDirection;
         float travel=startY-endY;
-        float lateralScale=Math.min(1f,travel*.30f/(Math.abs(turnOffset)+Math.abs(fadeOffset)));
+        float lateralScale=Math.min(1f,travel*.38f/(Math.abs(turnOffset)+Math.abs(fadeOffset)));
         turnOffset*=lateralScale;
         fadeOffset*=lateralScale;
         Path path=new Path();
@@ -3351,8 +3361,8 @@ public class MainActivity extends Activity {
         int steps=90;
         for(int i=1;i<=steps;i++) {
             float t=i/(float)steps;
-            float x=startX+turnOffset*smoothRamp(t,.12f,.62f,1f)
-                +fadeOffset*smoothRamp(t,.45f,1f,2.2f);
+            float x=startX+turnOffset*smoothRamp(t,.12f,.62f-.07f*disc.stability,1f)
+                +fadeOffset*smoothRamp(t,.45f-.09f*disc.stability,1f,2.2f);
             float y=startY-travel*(t-.1f*t*t*t)/.9f;
             path.lineTo(x,y);
         }
@@ -3497,13 +3507,15 @@ public class MainActivity extends Activity {
             }
             p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
             p.setTextSize(dp(12));p.setColor(MUTED);
-            for(int lateralFeet=-300;lateralFeet<=300;lateralFeet+=100) {
+            for(int lateralFeet=-300;lateralFeet<=300;lateralFeet+=10) {
                 float x=center+lateralFeet*feetScale;
                 if(x<left||x>right)continue;
-                p.setColor(lateralFeet==0?CENTER_LINE:MINOR_LINE);
-                p.setStrokeWidth(dp(lateralFeet==0?2:1));
+                boolean major=lateralFeet%50==0;
+                p.setColor(lateralFeet==0?CENTER_LINE:major?MINOR_LINE:GRID);
+                p.setStrokeWidth(lateralFeet==0?dp(2):major?dp(1):dp(1)*.5f);
                 p.setStyle(Paint.Style.STROKE);
                 canvas.drawLine(x,top,x,bottom,p);
+                if(!major)continue;
                 p.setStyle(Paint.Style.FILL);p.setColor(MUTED);
                 String label=lateralFeet>0?"+"+lateralFeet:Integer.toString(lateralFeet);
                 canvas.drawText(label,x,top-dp(7),p);
