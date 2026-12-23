@@ -77,6 +77,7 @@ public class MainActivity extends Activity {
     private ArrayList<String> comparisonKeys = new ArrayList<>();
     private boolean compareAll = false;
     private boolean leftHanded = false;
+    private float releaseSlide = 0f;
     private String focusDiscKey = null;
     private int primary;
     private int primaryText;
@@ -1995,7 +1996,17 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams graphParams=matchWrap(dp(440));
         graphParams.topMargin=dp(14);
         content.addView(graph,graphParams);
-        TextView graphKey=smallText("Red = release and straight • orange = turn • yellow = fade (disc slowing down)");
+        final LinearLayout releaseCard=card();
+        releaseCard.setPadding(dp(18),dp(10),dp(18),dp(8));
+        final TextView releaseLabel=new TextView(this);
+        releaseLabel.setTextColor(INK);releaseLabel.setTextSize(15);releaseLabel.setTypeface(null,1);
+        releaseCard.addView(releaseLabel);
+        final ReleaseSlider releaseSlider=new ReleaseSlider(this);
+        releaseCard.addView(releaseSlider,matchWrap(dp(62)));
+        LinearLayout.LayoutParams releaseParams=matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT);
+        releaseParams.topMargin=dp(3);
+        content.addView(releaseCard,releaseParams);
+        final TextView graphKey=smallText("Red = release and straight • orange = turn • yellow = fade (disc slowing down)");
         graphKey.setPadding(dp(6),dp(4),dp(6),dp(6));
         content.addView(graphKey);
         final TextView comparisonLegend=smallText("");
@@ -2065,7 +2076,15 @@ public class MainActivity extends Activity {
                 plasticNote.setText(plasticCharacteristics(d.brand,d.plastic));
                 ArrayList<Disc> flightDiscs=comparisonDiscs();
                 if(flightDiscs.isEmpty())flightDiscs.add(d);
+                float hyzer=leftHanded?releaseSlide:-releaseSlide;
+                graph.setRelease(hyzer);
                 graph.setDiscs(flightDiscs,mph,leftHanded);
+                releaseSlider.setDiscColor(colorFromName(d.color));
+                releaseSlider.setup(releaseSlide,leftHanded,()->{releaseSlide=releaseSlider.position();run();});
+                int tilt=Math.round(Math.abs(releaseSlide)*35);
+                releaseLabel.setText(hyzer==0f?"Flat release":(hyzer>0?"Hyzer  ":"Anhyzer  ")+tilt+"°");
+                graphKey.setText("Red = release and straight • orange = turn • yellow = fade (disc slowing down)"
+                    +(hyzer==0f?"":"\nDotted grey line = the same disc thrown flat"));
                 speedLabel.setText(mph+" mph");
                 boolean comparing=compareAll||!comparisonKeys.isEmpty();
                 guideCard.setVisibility(comparing?View.GONE:View.VISIBLE);
@@ -2097,8 +2116,8 @@ public class MainActivity extends Activity {
                 } else {
                     numbersHead.setText("FLIGHT NUMBERS");
                     numbersValue.setText(d.flightNumbers()+"   "+d.stabilityShort()+" ("+d.stabilityLabel()+")");
-                    estimate.setText("Illustrative carry  •  "+estimateFeet(d,mph)+" ft  ·  "+
-                        estimatedFinish(d,mph,leftHanded));
+                    estimate.setText("Illustrative carry  •  "+releaseFeet(d,mph,hyzer)+" ft  ·  "+
+                        (hyzer==0f?estimatedFinish(d,mph,leftHanded):(hyzer>0?"thrown on hyzer":"thrown on anhyzer")));
                     comparisonLegend.setVisibility(View.GONE);
                     compare.setText("Compare flights");
                 }
@@ -3118,7 +3137,7 @@ public class MainActivity extends Activity {
         form.addView(customPlasticButton,matchWrap(dp(42)));
         form.addView(listedPlasticButton,matchWrap(dp(42)));
         form.addView(plasticNote);
-        for (EditText f:new EditText[]{brand,name,color,weight,speed,glide,turn,fade}) form.addView(f);
+        for (EditText f:new EditText[]{brand,name,color,weight,speed,glide,turn,fade}) form.addView(f==color?colorPicker(color):f);
         form.addView(plastic);
         ScrollView scroller=new ScrollView(this);
         scroller.addView(form);
@@ -3177,7 +3196,7 @@ public class MainActivity extends Activity {
         LinearLayout form=new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(dp(20),dp(4),dp(20),dp(8));
-        for(EditText f:new EditText[]{brand,name,plastic,color,weight,speed,glide,turn,fade})form.addView(f);
+        for(EditText f:new EditText[]{brand,name,plastic,color,weight,speed,glide,turn,fade})form.addView(f==color?colorPicker(color):f);
         form.addView(smallText("Listed plastics: "+catalogPlastics(d.brand,d.name,brandPlastics(d.brand))));
         form.addView(cardLabel("STABILITY IN THIS PLASTIC"));
         form.addView(stability,matchWrap(dp(46)));
@@ -3420,6 +3439,101 @@ public class MainActivity extends Activity {
         return e;
     }
 
+    private class ColorWheel extends View {
+        private final Paint wp=new Paint(Paint.ANTI_ALIAS_FLAG);
+        float hue=0,sat=0,val=1;
+        boolean chosen=false;
+        Runnable onPick;
+        ColorWheel(Context c) { super(c); }
+        int color() { return Color.HSVToColor(new float[]{hue,sat,val}); }
+        void setColor(int c) {
+            float[] hsv=new float[3];Color.colorToHSV(c,hsv);
+            hue=hsv[0];sat=hsv[1];val=hsv[2];chosen=true;invalidate();
+        }
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            int a=e.getActionMasked();
+            if(a==MotionEvent.ACTION_DOWN&&getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);
+            if(a==MotionEvent.ACTION_DOWN||a==MotionEvent.ACTION_MOVE||a==MotionEvent.ACTION_UP) {
+                float cx=getWidth()/2f,cy=getHeight()/2f,r=Math.min(cx,cy)-dp(6);
+                float dx=e.getX()-cx,dy=e.getY()-cy;
+                hue=(float)((Math.toDegrees(Math.atan2(dy,dx))+360)%360);
+                sat=Math.min(1f,(float)Math.hypot(dx,dy)/r);
+                chosen=true;invalidate();
+                if(onPick!=null)onPick.run();
+                return true;
+            }
+            return super.onTouchEvent(e);
+        }
+        @Override protected void onDraw(Canvas c) {
+            float cx=getWidth()/2f,cy=getHeight()/2f,r=Math.min(cx,cy)-dp(6);
+            int[] hues=new int[7];
+            for(int i=0;i<7;i++)hues[i]=Color.HSVToColor(new float[]{i*60f,1f,1f});
+            wp.setStyle(Paint.Style.FILL);wp.setColor(0xFFFFFFFF);
+            wp.setShader(new android.graphics.SweepGradient(cx,cy,hues,null));
+            c.drawCircle(cx,cy,r,wp);
+            wp.setShader(new android.graphics.RadialGradient(cx,cy,r,0xFFFFFFFF,0x00FFFFFF,android.graphics.Shader.TileMode.CLAMP));
+            c.drawCircle(cx,cy,r,wp);
+            wp.setShader(null);
+            wp.setColor(Color.argb((int)((1-val)*255),0,0,0));
+            c.drawCircle(cx,cy,r,wp);
+            if(chosen) {
+                float mx=cx+(float)Math.cos(Math.toRadians(hue))*sat*r,my=cy+(float)Math.sin(Math.toRadians(hue))*sat*r;
+                wp.setStyle(Paint.Style.FILL);wp.setColor(color());c.drawCircle(mx,my,dp(11),wp);
+                wp.setStyle(Paint.Style.STROKE);wp.setStrokeWidth(dp(3));wp.setColor(Color.WHITE);c.drawCircle(mx,my,dp(11),wp);
+                wp.setStrokeWidth(dp(1));wp.setColor(0x88000000);c.drawCircle(mx,my,dp(13),wp);
+            }
+        }
+    }
+
+    // Replaces a color text field with a wheel and brightness bar; the hidden field still holds the value.
+    private View colorPicker(final EditText color) {
+        color.setVisibility(View.GONE);
+        final LinearLayout box=new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(0,dp(6),0,dp(6));
+        final TextView label=smallText("Disc color: tap the wheel to match your disc");
+        box.addView(label);
+        final ColorWheel wheel=new ColorWheel(this);
+        box.addView(wheel,matchWrap(dp(190)));
+        final SeekBar bright=new SeekBar(this);
+        bright.setMax(100);bright.setProgress(100);
+        TextView darker=smallText("Brightness");
+        box.addView(darker);
+        box.addView(bright,matchWrap(dp(36)));
+        final boolean[] busy={false};
+        final Runnable fromText=()->{
+            String t=color.getText().toString().trim();
+            if(t.isEmpty()||t.equalsIgnoreCase("Unknown")){wheel.chosen=false;wheel.invalidate();label.setText("Disc color: not chosen");return;}
+            int c=colorFromName(t);
+            wheel.setColor(c);
+            bright.setProgress(Math.round(wheel.val*100));
+            label.setText("Disc color: "+t);
+        };
+        wheel.onPick=()->{
+            busy[0]=true;
+            color.setText(String.format("#%06X",wheel.color()&0xFFFFFF));
+            busy[0]=false;
+            label.setText("Disc color: "+color.getText());
+        };
+        bright.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar b,int v,boolean user) {
+                if(!user)return;
+                wheel.val=Math.max(.05f,v/100f);
+                if(!wheel.chosen){wheel.sat=0;wheel.chosen=true;}
+                wheel.invalidate();wheel.onPick.run();
+            }
+            public void onStartTrackingTouch(SeekBar b) {}
+            public void onStopTrackingTouch(SeekBar b) {}
+        });
+        color.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s,int a,int b,int c) {}
+            public void onTextChanged(CharSequence s,int a,int b,int c) {}
+            public void afterTextChanged(android.text.Editable e) { if(!busy[0])fromText.run(); }
+        });
+        fromText.run();
+        return box;
+    }
+
     private EditText decimalNumberField(String hint) {
         EditText e=field(hint);
         e.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_SIGNED|
@@ -3446,6 +3560,9 @@ public class MainActivity extends Activity {
             if("orange".equalsIgnoreCase(v))return Color.rgb(224,128,60);
             if("purple".equalsIgnoreCase(v))return Color.rgb(142,94,177);
             if("pink".equalsIgnoreCase(v))return Color.rgb(219,119,164);
+            if("white".equalsIgnoreCase(v))return Color.rgb(245,245,245);
+            if("black".equalsIgnoreCase(v))return Color.rgb(30,30,30);
+            if("gray".equalsIgnoreCase(v)||"grey".equalsIgnoreCase(v))return Color.rgb(140,140,140);
         } catch(Exception ignored) {}
         return primary;
     }
@@ -3504,30 +3621,108 @@ public class MainActivity extends Activity {
         return power<=1f?u*u*(3f-2f*u):(float)Math.pow(u,power);
     }
 
+    // Release angle: hyzer > 0 (edge of the disc down on the fade side), anhyzer < 0, range -1..1.
+    private float understableness(Disc d) {
+        if(d.stability<0||(d.turn<=-2&&d.fade<=2))return 1f;
+        if(d.turn<=-1&&d.fade<=2)return .5f;
+        return 0f;
+    }
+
+    private int releaseFeet(Disc disc,int mph,float hyzer) {
+        int base=estimateFeet(disc,mph);
+        if(hyzer>=0)return Math.round(base*(1-.06f*hyzer));
+        float a=-hyzer;
+        return Math.round(base*(1-a*(.08f+.30f*understableness(disc))));
+    }
+
     private Path flightPath(Disc disc,int mph,float startX,float startY,float top,
                             float feetScale,boolean leftHanded) {
-        int feet=estimateFeet(disc,mph);
+        return flightPath(disc,mph,startX,startY,top,feetScale,leftHanded,0f);
+    }
+
+    private Path flightPath(Disc disc,int mph,float startX,float startY,float top,
+                            float feetScale,boolean leftHanded,float hyzer) {
+        int feet=releaseFeet(disc,mph,hyzer);
+        float hz=Math.max(0f,hyzer),an=Math.max(0f,-hyzer),u=understableness(disc);
         float normalized=Math.min(.96f,feet/450f);
         float endY=startY-(startY-top)*normalized;
         double power=armSpeedRatio(disc,mph);
         float handDirection=leftHanded?-1f:1f;
-        float turnOffset=(float)(-disc.effectiveTurn()*Math.pow(power,1.2)*8.5)*feetScale*handDirection;
-        float fadeOffset=(float)(-disc.effectiveFade()*fadeFactor(power)*11)*feetScale*handDirection;
+        float turnMul=Math.max(.05f,1f-.8f*hz+.55f*an);
+        float fadeMul=Math.max(.1f,1f+.35f*hz-an*(.35f+.4f*u));
+        float turnOffset=(float)(-disc.effectiveTurn()*Math.pow(power,1.2)*8.5)*feetScale*handDirection*turnMul;
+        float fadeOffset=(float)(-disc.effectiveFade()*fadeFactor(power)*11)*feetScale*handDirection*fadeMul;
+        float pull=-handDirection*hyzer*20f*feetScale;
         float travel=startY-endY;
-        float lateralScale=Math.min(1f,travel*.38f/(Math.abs(turnOffset)+Math.abs(fadeOffset)));
+        float lateralScale=Math.min(1f,travel*.38f/(Math.abs(turnOffset)+Math.abs(fadeOffset)+Math.abs(pull)));
         turnOffset*=lateralScale;
         fadeOffset*=lateralScale;
+        pull*=lateralScale;
+        float fadeStart=.45f-.09f*disc.stability+.12f*an*u;
         Path path=new Path();
         path.moveTo(startX,startY);
         int steps=90;
         for(int i=1;i<=steps;i++) {
             float t=i/(float)steps;
             float x=startX+turnOffset*smoothRamp(t,.12f,.62f-.07f*disc.stability,1f)
-                +fadeOffset*smoothRamp(t,.45f-.09f*disc.stability,1f,2.2f);
+                +fadeOffset*smoothRamp(t,fadeStart,1f,2.2f)
+                +pull*smoothRamp(t,.02f,.6f,1f);
             float y=startY-travel*(t-.1f*t*t*t)/.9f;
             path.lineTo(x,y);
         }
         return path;
+    }
+
+    private class ReleaseSlider extends View {
+        private final Paint sp=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private float pos=0f;
+        private boolean leftThrower=false;
+        private Runnable onChange;
+        private int discColor=0;
+        void setDiscColor(int color) { discColor=color;invalidate(); }
+        ReleaseSlider(Context context) { super(context); }
+        void setup(float position,boolean left,Runnable change) {pos=position;leftThrower=left;onChange=change;invalidate();}
+        float position() { return pos; }
+        private float trackLeft() { return dp(44); }
+        private float trackRight() { return getWidth()-dp(44); }
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            int a=e.getActionMasked();
+            if(a==MotionEvent.ACTION_DOWN&&getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);
+            if(a==MotionEvent.ACTION_DOWN||a==MotionEvent.ACTION_MOVE||a==MotionEvent.ACTION_UP) {
+                float v=(e.getX()-trackLeft())/(trackRight()-trackLeft())*2f-1f;
+                v=Math.max(-1f,Math.min(1f,v));
+                if(Math.abs(v)<.06f)v=0f;
+                pos=v;
+                invalidate();
+                if(onChange!=null)onChange.run();
+                return true;
+            }
+            return super.onTouchEvent(e);
+        }
+        @Override protected void onDraw(Canvas c) {
+            int w=getWidth(),h=getHeight();
+            float l=trackLeft(),r=trackRight(),cy=h*.5f;
+            sp.setStyle(Paint.Style.STROKE);sp.setStrokeCap(Paint.Cap.ROUND);
+            sp.setStrokeWidth(dp(4));sp.setColor(GRID);
+            c.drawLine(l,cy,r,cy,sp);
+            sp.setStrokeWidth(dp(2));sp.setColor(MINOR_LINE);
+            for(int i=-2;i<=2;i++){float x=(l+r)/2+i*(r-l)/4;c.drawLine(x,cy-dp(10),x,cy+dp(10),sp);}
+            float x=l+(pos+1f)/2f*(r-l);
+            sp.setStyle(Paint.Style.FILL);sp.setTextSize(dp(12));sp.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            sp.setColor(MUTED);
+            sp.setTextAlign(Paint.Align.LEFT);c.drawText(leftThrower?"Anhyzer":"Hyzer",dp(4),h-dp(4),sp);
+            sp.setTextAlign(Paint.Align.RIGHT);c.drawText(leftThrower?"Hyzer":"Anhyzer",w-dp(4),h-dp(4),sp);
+            sp.setTextAlign(Paint.Align.CENTER);c.drawText("Flat",(l+r)/2,h-dp(4),sp);
+            // the thumb is a disc seen from behind, tilted by the release angle
+            c.save();c.translate(x,cy-dp(6));c.rotate(pos*35f);
+            float rx=dp(26),ry=dp(9);
+            sp.setColor(0x33000000);c.drawOval(new android.graphics.RectF(-rx,-ry+dp(3),rx,ry+dp(3)),sp);
+            int base=discColor!=0?discColor:primary;
+            sp.setColor(base);c.drawOval(new android.graphics.RectF(-rx,-ry,rx,ry),sp);
+            sp.setColor(0x66FFFFFF);c.drawOval(new android.graphics.RectF(-rx*.7f,-ry*.65f,rx*.7f,ry*.65f),sp);
+            sp.setColor(base);c.drawOval(new android.graphics.RectF(-rx*.45f,-ry*.4f,rx*.45f,ry*.4f),sp);
+            c.restore();
+        }
     }
 
     private class FlightThumbnail extends View {
@@ -3611,9 +3806,11 @@ public class MainActivity extends Activity {
         private ArrayList<Disc> flightDiscs=new ArrayList<>();
         private int mph=70;
         private boolean leftHandedThrow=false;
+        private float release=0f;
         private long animationStart;
         private String flightSignature="";
         FlightView(Context context) { super(context);setLayerType(View.LAYER_TYPE_SOFTWARE,null); }
+        void setRelease(float hyzer){release=hyzer;}
         void setDiscs(ArrayList<Disc> discs,int speed,boolean leftHanded) {
             StringBuilder signature=new StringBuilder().append(speed).append('|').append(leftHanded);
             for(Disc disc:discs)signature.append('|').append(disc.key());
@@ -3692,7 +3889,15 @@ public class MainActivity extends Activity {
             for(int i=0;i<flightDiscs.size();i++) {
                 Disc disc=flightDiscs.get(i);
                 int color=flightDiscs.size()>1?comparisonColor(i):colorFromName(disc.color);
-                Path path=flightPath(disc,mph,startX,startY,top,feetScale,leftHandedThrow);
+                if(Math.abs(release)>.01f) {
+                    Path flat=flightPath(disc,mph,startX,startY,top,feetScale,leftHandedThrow,0f);
+                    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setStrokeCap(Paint.Cap.BUTT);
+                    p.setPathEffect(new android.graphics.DashPathEffect(new float[]{dp(3),dp(6)},0));
+                    p.setColor(Color.argb(170,Color.red(MUTED),Color.green(MUTED),Color.blue(MUTED)));
+                    canvas.drawPath(flat,p);
+                    p.setPathEffect(null);
+                }
+                Path path=flightPath(disc,mph,startX,startY,top,feetScale,leftHandedThrow,release);
                 PathMeasure measure=new PathMeasure(path,false);
                 float length=measure.getLength();
                 float[] position=new float[2],tangent=new float[2];
