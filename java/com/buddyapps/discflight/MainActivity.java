@@ -45,6 +45,7 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
 import java.io.File;
@@ -76,6 +77,7 @@ public class MainActivity extends Activity {
     private String page = "flight";
     private ArrayList<String> comparisonKeys = new ArrayList<>();
     private boolean compareAll = false;
+    private String selectedDiscKey=null;
     private boolean leftHanded = false;
     private float releaseSlide = 0f;
     private String focusDiscKey = null;
@@ -499,7 +501,7 @@ public class MainActivity extends Activity {
 
         nav=new LinearLayout(this);
         nav.setGravity(Gravity.CENTER);
-        nav.setPadding(dp(10),dp(7),dp(10),dp(7));
+        nav.setPadding(dp(10),dp(7),dp(10),dp(20));
         nav.setBackgroundColor(SURFACE);
         root.addView(nav,new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -1978,6 +1980,9 @@ public class MainActivity extends Activity {
         discAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         discSpinner.setAdapter(discAdapter);
         if (focusDisc!=null) discSpinner.setSelection(choices.indexOf(focusDisc));
+        else if (selectedDiscKey!=null) {
+            for(int i=0;i<choices.size();i++)if(choices.get(i).key().equals(selectedDiscKey))discSpinner.setSelection(i);
+        }
         focusDiscKey=null;
         selectorCard.addView(discSpinner,matchWrap(dp(46)));
         selectorCard.addView(cardLabel("THROWING HAND"));
@@ -1997,7 +2002,7 @@ public class MainActivity extends Activity {
         graphParams.topMargin=dp(14);
         content.addView(graph,graphParams);
         final LinearLayout releaseCard=card();
-        releaseCard.setPadding(dp(18),dp(10),dp(18),dp(8));
+        releaseCard.setPadding(dp(10),dp(10),dp(10),dp(8));
         final TextView releaseLabel=new TextView(this);
         releaseLabel.setTextColor(INK);releaseLabel.setTextSize(15);releaseLabel.setTypeface(null,1);
         releaseCard.addView(releaseLabel);
@@ -2072,6 +2077,7 @@ public class MainActivity extends Activity {
             public void run() {
                 if (choices.isEmpty()) return;
                 Disc d=choices.get(Math.max(0,Math.min(discSpinner.getSelectedItemPosition(),choices.size()-1)));
+                selectedDiscKey=d.key();
                 int mph=prefs.getInt("player_arm_speed_mph",55);
                 plasticNote.setText(plasticCharacteristics(d.brand,d.plastic));
                 ArrayList<Disc> flightDiscs=comparisonDiscs();
@@ -2240,6 +2246,7 @@ public class MainActivity extends Activity {
     private void showCompareDialog() {
         final HashSet<String> selected=new HashSet<>(comparisonKeys);
         if(compareAll)for(Disc d:discs)selected.add(d.key());
+        if(selectedDiscKey!=null)selected.add(selectedDiscKey);
         showCompareDialog(selected);
     }
 
@@ -2961,41 +2968,65 @@ public class MainActivity extends Activity {
             return false;
         });
         final ArrayList<CatalogDisc> catalog=catalog();
-        final ArrayList<CatalogDisc> visibleCatalog=new ArrayList<>(catalog);
+        final ArrayList<Object> rows=new ArrayList<>();
+        final HashSet<String> expandedBrands=new HashSet<>();
+        final String[] currentQuery={""};
         final BaseAdapter catalogAdapter=new BaseAdapter() {
-            public int getCount(){return visibleCatalog.size();}
-            public CatalogDisc getItem(int position){return visibleCatalog.get(position);}
+            public int getCount(){return rows.size();}
+            public Object getItem(int position){return rows.get(position);}
             public long getItemId(int position){return position;}
+            @Override public int getViewTypeCount(){return 2;}
+            @Override public int getItemViewType(int position){return rows.get(position) instanceof CatalogDisc?0:1;}
             public View getView(int position,View convertView,ViewGroup parent) {
-                CatalogDisc d=getItem(position);
-                return discRow(d.brand,d.name,d.plastics,
-                    formatFlightValue(d.speed)+" / "+formatFlightValue(d.glide)+" / "+
-                    formatFlightValue(d.turn)+" / "+formatFlightValue(d.fade),d.color);
+                Object row=getItem(position);
+                if(row instanceof CatalogDisc) {
+                    CatalogDisc d=(CatalogDisc)row;
+                    return discRow(d.brand,d.name,d.plastics,
+                        formatFlightValue(d.speed)+" / "+formatFlightValue(d.glide)+" / "+
+                        formatFlightValue(d.turn)+" / "+formatFlightValue(d.fade),d.color);
+                }
+                TextView header=convertView instanceof TextView?(TextView)convertView:new TextView(MainActivity.this);
+                header.setTextColor(INK);header.setTextSize(17);header.setTypeface(null,1);
+                header.setPadding(dp(14),dp(14),dp(14),dp(14));
+                header.setBackgroundColor(SOFT);
+                String[] parts=((String)row).split("\\|",2);
+                boolean open=expandedBrands.contains(parts[0]);
+                header.setText((open?"▾  ":"▸  ")+parts[0]+"   ("+parts[1]+")");
+                return header;
             }
         };
         catalogList.setAdapter(catalogAdapter);
-        Runnable populateAll=()->{
-            visibleCatalog.clear();
-            visibleCatalog.addAll(catalog);
-            catalogAdapter.notifyDataSetChanged();
-        };
-        populateAll.run();
-        catalogSearch.setOnQueryTextListener(new SearchView.OnQueryTextListener(){
-            public boolean onQueryTextSubmit(String query){return true;}
-            public boolean onQueryTextChange(String query){
-                catalogList.setVisibility(View.VISIBLE);
-                visibleCatalog.clear();
-                String q=query.trim().toLowerCase();
-                if(q.isEmpty())visibleCatalog.addAll(catalog);
-                else for(CatalogDisc c:catalog){
+        final Runnable rebuildRows=()->{
+            rows.clear();
+            String q=currentQuery[0].trim().toLowerCase(java.util.Locale.ROOT);
+            LinkedHashMap<String,ArrayList<CatalogDisc>> byBrand=new LinkedHashMap<>();
+            int shown=0;
+            for(CatalogDisc c:catalog){
+                if(!q.isEmpty()) {
                     String terms=(c.name+" "+c.brand+" "+c.plastics).toLowerCase(java.util.Locale.ROOT);
                     if("Axiom".equals(c.brand)&&("Bokeh".equals(c.name)||
                         "Time-Lapse".equals(c.name)||"Balance".equals(c.name)||
                         "Pixel".equals(c.name)))terms+=" simon line";
-                    if(terms.contains(q))
-                        visibleCatalog.add(c);
+                    if(!terms.contains(q))continue;
+                    if(++shown>150)break;
                 }
-                catalogAdapter.notifyDataSetChanged();
+                ArrayList<CatalogDisc> list=byBrand.get(c.brand);
+                if(list==null){list=new ArrayList<>();byBrand.put(c.brand,list);}
+                list.add(c);
+            }
+            for(java.util.Map.Entry<String,ArrayList<CatalogDisc>> entry:byBrand.entrySet()) {
+                rows.add(entry.getKey()+"|"+entry.getValue().size()+(q.isEmpty()?" discs":" matches"));
+                if(!q.isEmpty()||expandedBrands.contains(entry.getKey()))rows.addAll(entry.getValue());
+            }
+            catalogAdapter.notifyDataSetChanged();
+        };
+        rebuildRows.run();
+        catalogSearch.setOnQueryTextListener(new SearchView.OnQueryTextListener(){
+            public boolean onQueryTextSubmit(String query){return true;}
+            public boolean onQueryTextChange(String query){
+                catalogList.setVisibility(View.VISIBLE);
+                currentQuery[0]=query;
+                rebuildRows.run();
                 return true;
             }
         });
@@ -3064,7 +3095,14 @@ public class MainActivity extends Activity {
             }
         });
         catalogList.setOnItemClickListener((parent,view,pos,id)->{
-            CatalogDisc match=visibleCatalog.get(pos);
+            Object picked=rows.get(pos);
+            if(!(picked instanceof CatalogDisc)) {
+                String brandName=((String)picked).split("\\|",2)[0];
+                if(!expandedBrands.remove(brandName))expandedBrands.add(brandName);
+                rebuildRows.run();
+                return;
+            }
+            CatalogDisc match=(CatalogDisc)picked;
             loadingCatalog[0]=true;
             brand.setText(match.brand);
             name.setText(match.name);
@@ -3683,8 +3721,8 @@ public class MainActivity extends Activity {
         ReleaseSlider(Context context) { super(context); }
         void setup(float position,boolean left,Runnable change) {pos=position;leftThrower=left;onChange=change;invalidate();}
         float position() { return pos; }
-        private float trackLeft() { return dp(44); }
-        private float trackRight() { return getWidth()-dp(44); }
+        private float trackLeft() { return dp(40); }
+        private float trackRight() { return getWidth()-dp(40); }
         @Override public boolean onTouchEvent(MotionEvent e) {
             int a=e.getActionMasked();
             if(a==MotionEvent.ACTION_DOWN&&getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);
