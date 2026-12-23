@@ -78,6 +78,7 @@ public class MainActivity extends Activity {
     private ArrayList<String> comparisonKeys = new ArrayList<>();
     private boolean compareAll = false;
     private String selectedDiscKey=null;
+    private static final float DEFAULT_ELEVATION_FT=750f;
     private boolean leftHanded = false;
     private float releaseSlide = 0f;
     private String focusDiscKey = null;
@@ -710,8 +711,9 @@ public class MainActivity extends Activity {
         stats.addView(playerName);
         String username=prefs.getString("player_username","");
         stats.addView(smallText(username.isEmpty()?"Username not set":"@"+username));
-        stats.addView(smallText("Average distance   "+formatWeight(average)+" ft"));
-        stats.addView(smallText("Personal best   "+formatWeight(best)+" ft"));
+        stats.addView(smallText("Average distance (all discs)   "+formatWeight(average)+" ft"));
+        stats.addView(smallText("Personal best (distance driver)   "+formatWeight(best)+" ft"));
+        stats.addView(smallText("Elevation   "+formatWeight(prefs.getFloat("player_elevation_ft",DEFAULT_ELEVATION_FT))+" ft  ·  thinner air at altitude adds a little carry (about 1.5% per 1,000 ft)"));
         stats.addView(smallText("Distance stats are your measured values; chart carry is an estimate based on your saved arm speed and each disc's flight ratings."));
         Button edit=secondaryButton("Edit profile and stats");
         edit.setOnClickListener(v->editPlayerProfile());
@@ -725,7 +727,17 @@ public class MainActivity extends Activity {
         armSpeedLabel.setTextColor(INK);
         armSpeedLabel.setTextSize(20);
         armSpeedLabel.setTypeface(null,1);
-        speedCard.addView(armSpeedLabel);
+        final TextView distanceWindow=smallText(armDistanceText(armSpeed));
+        distanceWindow.setTextColor(INK);
+        distanceWindow.setGravity(Gravity.RIGHT);
+        distanceWindow.setPadding(dp(12),dp(6),dp(12),dp(6));
+        distanceWindow.setBackground(round(SOFT,dp(14)));
+        LinearLayout speedTop=new LinearLayout(this);
+        speedTop.setGravity(Gravity.CENTER_VERTICAL);
+        speedTop.addView(armSpeedLabel,new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1));
+        speedTop.addView(distanceWindow,new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,ViewGroup.LayoutParams.WRAP_CONTENT));
+        speedCard.addView(speedTop);
         SeekBar armSpeedControl=new SeekBar(this);
         armSpeedControl.setMax(60);
         armSpeedControl.setProgress(armSpeed-20);
@@ -740,7 +752,7 @@ public class MainActivity extends Activity {
         speedCard.addView(smallText("Used consistently for every disc flight chart."));
         armSpeedControl.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar bar,int progress,boolean fromUser) {
-                if(fromUser)armSpeedLabel.setText((20+progress)+" mph");
+                if(fromUser) {armSpeedLabel.setText((20+progress)+" mph");distanceWindow.setText(armDistanceText(20+progress));}
             }
             public void onStartTrackingTouch(SeekBar bar) {}
             public void onStopTrackingTouch(SeekBar bar) {
@@ -972,10 +984,12 @@ public class MainActivity extends Activity {
         name.setText(prefs.getString("player_name","Player"));
         EditText username=field("Username (3–20 letters, numbers, underscores)");
         username.setText(prefs.getString("player_username",""));
-        EditText average=decimalNumberField("Average distance (feet)");
+        EditText average=decimalNumberField("Average distance, all discs (feet)");
         average.setText(formatWeight(prefs.getFloat("player_average_feet",0)));
-        EditText best=decimalNumberField("Personal best (feet)");
+        EditText best=decimalNumberField("Personal best, distance driver (feet)");
         best.setText(formatWeight(prefs.getFloat("player_best_feet",0)));
+        EditText elevation=decimalNumberField("Elevation where you play (feet above sea level)");
+        elevation.setText(formatWeight(prefs.getFloat("player_elevation_ft",DEFAULT_ELEVATION_FT)));
         LinearLayout form=new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(dp(20),dp(4),dp(20),dp(8));
@@ -983,6 +997,7 @@ public class MainActivity extends Activity {
         form.addView(username);
         form.addView(average);
         form.addView(best);
+        form.addView(elevation);
         new AlertDialog.Builder(this).setTitle("Player profile")
             .setView(form).setNegativeButton("Cancel",null)
             .setPositiveButton("Save",(dialog,which)->{
@@ -990,6 +1005,11 @@ public class MainActivity extends Activity {
                 String playerUsername=username.getText().toString().trim();
                 double avg=parseProfileDistance(average.getText().toString());
                 double personalBest=parseProfileDistance(best.getText().toString());
+                double elev=parseElevation(elevation.getText().toString());
+                if(Double.isNaN(elev)) {
+                    toast("Enter an elevation from 0 to 15000 feet.");
+                    return;
+                }
                 if(playerName.isEmpty()||!validUsername(playerUsername)||
                     Double.isNaN(avg)||Double.isNaN(personalBest)) {
                     toast("Enter a player name, a 3–20 character username, and distances from 0 to 2000 feet.");
@@ -1002,6 +1022,7 @@ public class MainActivity extends Activity {
                 prefs.edit().putString("player_name",playerName)
                     .putString("player_username",playerUsername)
                     .putFloat("player_average_feet",(float)avg)
+                    .putFloat("player_elevation_ft",(float)elev)
                     .putFloat("player_best_feet",(float)personalBest).apply();
                 showProfile();
             }).show();
@@ -1016,6 +1037,34 @@ public class MainActivity extends Activity {
             if(username.length()<3)username="player_"+username;
             if(username.length()>20)username=username.substring(0,20);
             return username;
+    }
+
+    // Average carry across the player's discs (or a typical set) at a given arm speed, plus their fastest disc.
+    private String armDistanceText(int mph) {
+        ArrayList<Disc> pool=new ArrayList<>(discs);
+        if(pool.isEmpty()) {
+            return "Driver ≈ "+estimateFeet(new Disc("","Driver","","",175,12,5,-1,3),mph)+" ft";
+        }
+        long total=0;Disc fastest=pool.get(0);
+        for(Disc d:pool) {
+            total+=estimateFeet(d,mph);
+            if(d.speed>fastest.speed)fastest=d;
+        }
+        return "Avg ≈ "+Math.round(total/(double)pool.size())+" ft\nDriver ≈ "+estimateFeet(fastest,mph)+" ft";
+    }
+
+    private double parseElevation(String value) {
+        try {
+            double e=Double.parseDouble(value.trim());
+            return Double.isNaN(e)||e<0||e>15000?Double.NaN:e;
+        } catch(NumberFormatException ex) {
+            return Double.NaN;
+        }
+    }
+
+    private double airDensityFactor() {
+        double elevation=prefs.getFloat("player_elevation_ft",DEFAULT_ELEVATION_FT);
+        return 1+.015*(elevation-DEFAULT_ELEVATION_FT)/1000.0;
     }
 
     private double parseProfileDistance(String value) {
@@ -1655,9 +1704,11 @@ public class MainActivity extends Activity {
 
     // A player's driver reach: logged average distance, or an arm-speed estimate when none is saved.
     private int playerReach() {
+        double best=prefs.getFloat("player_best_feet",0);
+        if(best>=100)return (int)Math.min(550,best);
         double average=prefs.getFloat("player_average_feet",0);
         if(average>=100)return (int)Math.min(500,average);
-        return (int)Math.max(120,Math.min(450,prefs.getInt("player_arm_speed_mph",55)*4.5));
+        return (int)Math.max(120,Math.min(450,prefs.getInt("player_arm_speed_mph",55)*7.2));
     }
 
     private int roundTo5(double value) { return (int)Math.round(value/5.0)*5; }
@@ -2104,7 +2155,7 @@ public class MainActivity extends Activity {
                         if(lines.length()>0)lines.append("\n");
                         lines.append(item.name).append("  ·  ")
                             .append(item.flightNumbers()).append("  ·  ")
-                            .append(estimateFeet(item,mph)).append(" ft");
+                            .append(releaseFeet(item,mph,hyzer)).append(" ft");
                         if(legend.length()>0)legend.append("\n");
                         int start=legend.length();
                         legend.append("● ");
@@ -2112,7 +2163,7 @@ public class MainActivity extends Activity {
                             start,legend.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                         legend.append(item.name).append("  ·  T ").append(formatFlightValue(item.turn))
                             .append(" / F ").append(formatFlightValue(item.fade)).append("  ·  ")
-                            .append(Integer.toString(estimateFeet(item,mph))).append(" ft");
+                            .append(Integer.toString(releaseFeet(item,mph,hyzer))).append(" ft");
                     }
                     numbersValue.setText(lines.toString());
                     estimate.setText("Estimated carry at "+mph+" mph");
@@ -2319,8 +2370,11 @@ public class MainActivity extends Activity {
         if(d.speed>=11) base+=18;
         double stability=d.effectiveTurn()*(-2.5)+d.effectiveFade()*2.0;
         double weightEffect=Math.max(.90,Math.min(1.02,1.05-d.weight/3500.0));
-        int feet=(int)Math.round((base+stability)*Math.pow(power,1.18)*weightEffect);
-        return Math.max(55,feet);
+        double rated=(base+stability)*weightEffect;
+        // About 7.2 ft of carry per mph of arm speed, measured from the speed each disc is rated for.
+        double recommendedMph=d.speed*3+27;
+        int feet=(int)Math.round((rated+7.2*(mph-recommendedMph))*airDensityFactor());
+        return (int)Math.max(55,Math.min(rated*1.6,feet));
     }
 
     private int estimateLateralFeet(Disc d,int mph) {
@@ -3892,13 +3946,16 @@ public class MainActivity extends Activity {
             p.setColor(Color.argb(24,primary>>16&255,primary>>8&255,primary&255));
             canvas.drawPath(fairway,p);
             p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1));
-            for(int feet=0;feet<=400;feet+=100) {
+            for(int feet=0;feet<=450;feet+=25) {
                 float y=bottom-(bottom-top)*(feet/450f);
-                p.setColor(GRID);
+                boolean hundred=feet%100==0,fifty=feet%50==0;
+                p.setStrokeWidth(hundred?dp(1):dp(1)*.5f);
+                p.setColor(hundred?GRID:MINOR_LINE);
                 canvas.drawLine(left,y,right,y,p);
+                if(!fifty)continue;
                 p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.RIGHT);
-                p.setTextSize(dp(13));p.setColor(MUTED);
-                canvas.drawText(feet+" ft",left-dp(7),y+dp(5),p);
+                p.setTextSize(hundred?dp(13):dp(10));p.setColor(MUTED);
+                if(feet<=400||!hundred)canvas.drawText(feet+(hundred?" ft":""),left-dp(7),y+dp(4),p);
                 p.setStyle(Paint.Style.STROKE);
             }
             p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
@@ -3964,6 +4021,20 @@ public class MainActivity extends Activity {
                         canvas.drawPath(trail,p);
                     }
                 }
+                float[] endPos=new float[2];
+                measure.getPosTan(length,endPos,null);
+                String distance=releaseFeet(disc,mph,release)+" ft";
+                p.setStyle(Paint.Style.FILL);p.setTextSize(dp(12));p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+                float labelW=p.measureText(distance)+dp(12);
+                float labelX=Math.max(left+labelW/2,Math.min(right-labelW/2,endPos[0]));
+                float labelY=Math.max(top+dp(20),endPos[1]-dp(12)-i*dp(2));
+                p.setColor(SURFACE);
+                canvas.drawRoundRect(labelX-labelW/2,labelY-dp(14),labelX+labelW/2,labelY+dp(4),dp(8),dp(8),p);
+                p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(1));p.setColor(color);
+                canvas.drawRoundRect(labelX-labelW/2,labelY-dp(14),labelX+labelW/2,labelY+dp(4),dp(8),dp(8),p);
+                p.setStyle(Paint.Style.FILL);p.setColor(INK);p.setTextAlign(Paint.Align.CENTER);
+                canvas.drawText(distance,labelX,labelY,p);
+                p.setTypeface(null);
                 int markerColor=single?(progress<.15f?phaseColors[0]:progress<.5f?phaseColors[1]:phaseColors[2]):color;
                 p.setStyle(Paint.Style.FILL);
                 p.setColor(markerColor);
