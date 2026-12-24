@@ -385,6 +385,7 @@ public class MainActivity extends Activity {
                     :0);
         }
         loadData();
+        updateArmSpeedsFromDistances();
         leftHanded=prefs.getBoolean("leftHanded",false);
         if (bags.isEmpty()) bags.add(new Bag("Main Bag"));
         buildShell();
@@ -711,9 +712,9 @@ public class MainActivity extends Activity {
         stats.addView(playerName);
         String username=prefs.getString("player_username","");
         stats.addView(smallText(username.isEmpty()?"Username not set":"@"+username));
-        stats.addView(smallText("Average distance (all discs)   "+formatWeight(average)+" ft"));
+        stats.addView(smallText("Average distance (distance drivers)   "+formatWeight(average)+" ft"));
         stats.addView(smallText("Personal best (distance driver)   "+formatWeight(best)+" ft"));
-        stats.addView(smallText("Elevation   "+formatWeight(prefs.getFloat("player_elevation_ft",DEFAULT_ELEVATION_FT))+" ft  ·  thinner air at altitude adds a little carry (about 1.5% per 1,000 ft)"));
+        stats.addView(smallText("Elevation   "+formatWeight(prefs.getFloat("player_elevation_ft",DEFAULT_ELEVATION_FT))+" ft  ·  estimated: thinner air at altitude may add a little carry (about 1.5% per 1,000 ft; varies with conditions and disc)"));
         stats.addView(smallText("Distance stats are your measured values; chart carry is an estimate based on your saved arm speed and each disc's flight ratings."));
         Button edit=secondaryButton("Edit profile and stats");
         edit.setOnClickListener(v->editPlayerProfile());
@@ -721,46 +722,41 @@ public class MainActivity extends Activity {
         content.addView(stats,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
 
         LinearLayout speedCard=card();
-        int armSpeed=prefs.getInt("player_arm_speed_mph",55);
-        speedCard.addView(cardLabel("PLAYER ARM SPEED"));
-        TextView armSpeedLabel=smallText(armSpeed+" mph");
+        speedCard.addView(cardLabel("CALCULATED ARM SPEED"));
+        int typicalMph=prefs.getInt("player_arm_speed_mph",55);
+        int maxMph=prefs.getInt("player_max_arm_speed_mph",0);
+        TextView armSpeedLabel=smallText(typicalMph+" mph on a typical distance-driver throw");
         armSpeedLabel.setTextColor(INK);
-        armSpeedLabel.setTextSize(20);
+        armSpeedLabel.setTextSize(18);
         armSpeedLabel.setTypeface(null,1);
-        final TextView distanceWindow=smallText(armDistanceText(armSpeed));
-        distanceWindow.setTextColor(INK);
-        distanceWindow.setGravity(Gravity.RIGHT);
-        distanceWindow.setPadding(dp(12),dp(6),dp(12),dp(6));
-        distanceWindow.setBackground(round(SOFT,dp(14)));
-        LinearLayout speedTop=new LinearLayout(this);
-        speedTop.setGravity(Gravity.CENTER_VERTICAL);
-        speedTop.addView(armSpeedLabel,new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1));
-        speedTop.addView(distanceWindow,new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,ViewGroup.LayoutParams.WRAP_CONTENT));
-        speedCard.addView(speedTop);
-        SeekBar armSpeedControl=new SeekBar(this);
-        armSpeedControl.setMax(60);
-        armSpeedControl.setProgress(armSpeed-20);
-        speedCard.addView(armSpeedControl,matchWrap(dp(46)));
-        LinearLayout speedRange=new LinearLayout(this);
-        TextView slow=smallText("20 mph");
-        TextView fast=smallText("80 mph");
-        speedRange.addView(slow,new LinearLayout.LayoutParams(0,dp(22),1));
-        fast.setGravity(Gravity.RIGHT);
-        speedRange.addView(fast,new LinearLayout.LayoutParams(0,dp(22),1));
-        speedCard.addView(speedRange);
-        speedCard.addView(smallText("Used consistently for every disc flight chart."));
-        armSpeedControl.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar bar,int progress,boolean fromUser) {
-                if(fromUser) {armSpeedLabel.setText((20+progress)+" mph");distanceWindow.setText(armDistanceText(20+progress));}
+        speedCard.addView(armSpeedLabel);
+        speedCard.addView(smallText("Likely range "+speedRangeText(typicalMph)+" (distance is only a rough guide to speed; enter a typical controlled flat throw with a distance driver)"));
+        if(maxMph>0)speedCard.addView(smallText("About "+maxMph+" mph on your best throw"));
+        TextView sliderInfo=smallText("");
+        sliderInfo.setTextColor(INK);
+        SeekBar armSlider=new SeekBar(this);
+        armSlider.setMax(70);
+        armSlider.setProgress(Math.max(20,Math.min(90,typicalMph))-20);
+        Runnable showDistance=()->{
+            int m=armSlider.getProgress()+20;
+            sliderInfo.setText("Slide to set speed: "+m+" mph  ·  about "+estimateFeet(referenceDriver(),m)+" ft with a distance driver");
+        };
+        showDistance.run();
+        armSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar bar,int progress,boolean user) {
+                showDistance.run();
+                if(user) {
+                    int m=progress+20;
+                    prefs.edit().putInt("player_arm_speed_mph",m).apply();
+                    armSpeedLabel.setText(m+" mph on a typical distance-driver throw");
+                }
             }
             public void onStartTrackingTouch(SeekBar bar) {}
-            public void onStopTrackingTouch(SeekBar bar) {
-                int mph=20+bar.getProgress();
-                prefs.edit().putInt("player_arm_speed_mph",mph).apply();
-                trackEvent("arm_speed_change");
-            }
+            public void onStopTrackingTouch(SeekBar bar) {}
         });
+        speedCard.addView(sliderInfo);
+        speedCard.addView(armSlider,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+        speedCard.addView(smallText("Worked out from your distances using release-speed and distance data from recreational players and touring pros (about 310 ft at 50 mph, 454 ft at 70 mph, 625 ft at 80 mph). Edit your distances above to recalculate it, or drag the slider to set it yourself."));
         content.addView(speedCard,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
 
         LinearLayout bagCard=card();
@@ -931,7 +927,7 @@ public class MainActivity extends Activity {
         legend.setPadding(dp(6),dp(6),dp(6),dp(8));
         content.addView(legend);
         final Runnable refresh=()->{
-            int mph=prefs.getInt("player_arm_speed_mph",55);
+            int mph=activeMph();
             graph.setDiscs(picked,mph,leftHanded);
             SpannableStringBuilder text=new SpannableStringBuilder();
             for(int i=0;i<picked.size();i++) {
@@ -984,7 +980,7 @@ public class MainActivity extends Activity {
         name.setText(prefs.getString("player_name","Player"));
         EditText username=field("Username (3–20 letters, numbers, underscores)");
         username.setText(prefs.getString("player_username",""));
-        EditText average=decimalNumberField("Average distance, all discs (feet)");
+        EditText average=decimalNumberField("Average distance, distance drivers (feet)");
         average.setText(formatWeight(prefs.getFloat("player_average_feet",0)));
         EditText best=decimalNumberField("Personal best, distance driver (feet)");
         best.setText(formatWeight(prefs.getFloat("player_best_feet",0)));
@@ -993,11 +989,11 @@ public class MainActivity extends Activity {
         LinearLayout form=new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(dp(20),dp(4),dp(20),dp(8));
-        form.addView(name);
-        form.addView(username);
-        form.addView(average);
-        form.addView(best);
-        form.addView(elevation);
+        form.addView(formLabel("Player name"));form.addView(name);
+        form.addView(formLabel("Username (3–20 letters, numbers, underscores)"));form.addView(username);
+        form.addView(formLabel("Average distance, distance drivers (feet)"));form.addView(average);
+        form.addView(formLabel("Personal best, distance driver (feet)"));form.addView(best);
+        form.addView(formLabel("Elevation where you play (feet above sea level)"));form.addView(elevation);
         new AlertDialog.Builder(this).setTitle("Player profile")
             .setView(form).setNegativeButton("Cancel",null)
             .setPositiveButton("Save",(dialog,which)->{
@@ -1024,8 +1020,17 @@ public class MainActivity extends Activity {
                     .putFloat("player_average_feet",(float)avg)
                     .putFloat("player_elevation_ft",(float)elev)
                     .putFloat("player_best_feet",(float)personalBest).apply();
+                updateArmSpeedsFromDistances();
                 showProfile();
             }).show();
+    }
+
+    private TextView formLabel(String text) {
+        TextView t=smallText(text);
+        t.setTextColor(INK);
+        t.setTypeface(null,1);
+        t.setPadding(0,dp(10),0,0);
+        return t;
     }
 
     private boolean validUsername(String username) {
@@ -1037,20 +1042,6 @@ public class MainActivity extends Activity {
             if(username.length()<3)username="player_"+username;
             if(username.length()>20)username=username.substring(0,20);
             return username;
-    }
-
-    // Average carry across the player's discs (or a typical set) at a given arm speed, plus their fastest disc.
-    private String armDistanceText(int mph) {
-        ArrayList<Disc> pool=new ArrayList<>(discs);
-        if(pool.isEmpty()) {
-            return "Driver ≈ "+estimateFeet(new Disc("","Driver","","",175,12,5,-1,3),mph)+" ft";
-        }
-        long total=0;Disc fastest=pool.get(0);
-        for(Disc d:pool) {
-            total+=estimateFeet(d,mph);
-            if(d.speed>fastest.speed)fastest=d;
-        }
-        return "Avg ≈ "+Math.round(total/(double)pool.size())+" ft\nDriver ≈ "+estimateFeet(fastest,mph)+" ft";
     }
 
     private double parseElevation(String value) {
@@ -1708,7 +1699,7 @@ public class MainActivity extends Activity {
         if(best>=100)return (int)Math.min(550,best);
         double average=prefs.getFloat("player_average_feet",0);
         if(average>=100)return (int)Math.min(500,average);
-        return (int)Math.max(120,Math.min(450,prefs.getInt("player_arm_speed_mph",55)*7.2));
+        return (int)Math.max(120,Math.min(550,estimateFeet(referenceDriver(),prefs.getInt("player_arm_speed_mph",55))));
     }
 
     private int roundTo5(double value) { return (int)Math.round(value/5.0)*5; }
@@ -2065,6 +2056,10 @@ public class MainActivity extends Activity {
         final TextView graphKey=smallText("Red = release and straight • orange = turn • yellow = fade (disc slowing down)");
         graphKey.setPadding(dp(6),dp(4),dp(6),dp(6));
         content.addView(graphKey);
+        final TextView assumptions=smallText("Estimate only: calm air, flat ground, a controlled flat release, typical spin, new plastic, and elevation "+formatWeight(prefs.getFloat("player_elevation_ft",DEFAULT_ELEVATION_FT))+" ft. Wind, release angle, spin and disc wear will change real flights.");
+        assumptions.setTextSize(12);
+        assumptions.setPadding(dp(6),0,dp(6),dp(6));
+        content.addView(assumptions);
         final TextView comparisonLegend=smallText("");
         comparisonLegend.setVisibility(View.GONE);
         comparisonLegend.setPadding(dp(6),dp(2),dp(6),dp(8));
@@ -2077,16 +2072,29 @@ public class MainActivity extends Activity {
         if(featureOn("compare"))content.addView(compare,compareParams);
 
         final LinearLayout speedCard=card();
-        speedCard.addView(cardLabel("PLAYER ARM SPEED"));
+        speedCard.addView(cardLabel("THROW POWER"));
         final TextView speedLabel=new TextView(this);
         speedLabel.setTextColor(INK);
         speedLabel.setTextSize(18);
         speedLabel.setTypeface(null,1);
-        speedLabel.setText(prefs.getInt("player_arm_speed_mph",55)+" mph");
+        speedLabel.setText(activeMph()+" mph");
         speedCard.addView(speedLabel);
-        TextView speedHelp=smallText("Set once in Profile; used for every disc.");
+        final boolean haveBest=prefs.getInt("player_max_arm_speed_mph",0)>0;
+        if(haveBest) {
+            LinearLayout powerRow=new LinearLayout(this);
+            Button typical=prefs.getBoolean("use_best_throw",false)?secondaryButton("Average throw"):primaryButton("Average throw");
+            Button bestThrow=prefs.getBoolean("use_best_throw",false)?primaryButton("Best throw"):secondaryButton("Best throw");
+            typical.setOnClickListener(v->{prefs.edit().putBoolean("use_best_throw",false).apply();showFlight();});
+            bestThrow.setOnClickListener(v->{prefs.edit().putBoolean("use_best_throw",true).apply();showFlight();});
+            LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,dp(46),1);left.rightMargin=dp(6);
+            LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(0,dp(46),1);left.leftMargin=dp(0);
+            powerRow.addView(typical,left);powerRow.addView(bestThrow,right);
+            LinearLayout.LayoutParams rowParams=matchWrap(dp(46));rowParams.topMargin=dp(8);
+            speedCard.addView(powerRow,rowParams);
+        }
+        TextView speedHelp=smallText("Calculated from your average"+(haveBest?" and best":"")+" distance driver throws in Profile. Distance is a rough guide to speed, so treat it as a range: about "+speedRangeText(activeMph())+".");
         speedCard.addView(speedHelp);
-        TextView editSpeed=linkButton("Change player arm speed");
+        TextView editSpeed=linkButton("Edit my distances");
         editSpeed.setOnClickListener(v->showPage("profile"));
         speedCard.addView(editSpeed,matchWrap(dp(38)));
         content.addView(speedCard,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -2129,7 +2137,7 @@ public class MainActivity extends Activity {
                 if (choices.isEmpty()) return;
                 Disc d=choices.get(Math.max(0,Math.min(discSpinner.getSelectedItemPosition(),choices.size()-1)));
                 selectedDiscKey=d.key();
-                int mph=prefs.getInt("player_arm_speed_mph",55);
+                int mph=activeMph();
                 plasticNote.setText(plasticCharacteristics(d.brand,d.plastic));
                 ArrayList<Disc> flightDiscs=comparisonDiscs();
                 if(flightDiscs.isEmpty())flightDiscs.add(d);
@@ -2364,17 +2372,76 @@ public class MainActivity extends Activity {
         dialog.show();
     }
 
+
+    // Share of a distance driver's carry that a disc of this speed reaches at the same arm speed.
+    private double speedCarryFactor(double speed) {
+        double[] f={.40,.50,.58,.68,.78,.84,.89,.92,.95,.97,.99,1.0,1.02,1.04};
+        double x=Math.max(1,Math.min(14,speed))-1;
+        int i=(int)Math.floor(x);
+        if(i>=f.length-1)return f[f.length-1];
+        return f[i]+(f[i+1]-f[i])*(x-i);
+    }
+
+    // Reference points (mph, ft) for a distance driver on flat ground. About 7.2 ft per mph from 45 to 70 mph (published release-speed study),
+    // 48-52 mph for 300-320 ft recreational drives, and steeper gains (15-20 ft per mph) at touring-pro speeds of 75-85 mph.
+    private static final double[][] DRIVER_CARRY={{20,94},{30,166},{40,238},{45,274},{50,310},{55,346},{60,382},{65,418},{70,454},{75,530},{80,625},{85,720}};
+
+    private double driverCarry(double mph) {
+        if(mph<=DRIVER_CARRY[0][0])return DRIVER_CARRY[0][1]*mph/DRIVER_CARRY[0][0];
+        for(int i=1;i<DRIVER_CARRY.length;i++) {
+            if(mph<=DRIVER_CARRY[i][0]) {
+                double t=(mph-DRIVER_CARRY[i-1][0])/(DRIVER_CARRY[i][0]-DRIVER_CARRY[i-1][0]);
+                return DRIVER_CARRY[i-1][1]+t*(DRIVER_CARRY[i][1]-DRIVER_CARRY[i-1][1]);
+            }
+        }
+        double[] last=DRIVER_CARRY[DRIVER_CARRY.length-1];
+        return last[1]+(mph-last[0])*19.0;
+    }
+
+    // Carry for a distance driver at this arm speed; other discs get a share of it by speed, glide and stability.
     private int estimateFeet(Disc d,int mph) {
-        double power=armSpeedRatio(d,mph);
-        double base=54+d.speed*14+d.glide*11;
-        if(d.speed>=11) base+=18;
-        double stability=d.effectiveTurn()*(-2.5)+d.effectiveFade()*2.0;
+        double driver=driverCarry(mph);
+        double shape=1+.012*(d.glide-5)-.015*(d.effectiveFade()-3)+.01*(-d.effectiveTurn()-1);
+        shape=Math.max(.85,Math.min(1.12,shape));
         double weightEffect=Math.max(.90,Math.min(1.02,1.05-d.weight/3500.0));
-        double rated=(base+stability)*weightEffect;
-        // About 7.2 ft of carry per mph of arm speed, measured from the speed each disc is rated for.
-        double recommendedMph=d.speed*3+27;
-        int feet=(int)Math.round((rated+7.2*(mph-recommendedMph))*airDensityFactor());
-        return (int)Math.max(55,Math.min(rated*1.6,feet));
+        int feet=(int)Math.round(driver*speedCarryFactor(d.speed)*shape*weightEffect*airDensityFactor());
+        return Math.max(55,feet);
+    }
+
+    // Typical arm speed from the average driver distance, and a full-power speed from the best throw.
+    private void updateArmSpeedsFromDistances() {
+        double avg=prefs.getFloat("player_average_feet",0),best=prefs.getFloat("player_best_feet",0);
+        SharedPreferences.Editor e=prefs.edit();
+        if(avg>=100)e.putInt("player_arm_speed_mph",armSpeedForDriverFeet(avg));
+        if(best>=100)e.putInt("player_max_arm_speed_mph",armSpeedForDriverFeet(best));
+        else e.remove("player_max_arm_speed_mph");
+        e.apply();
+    }
+
+    // The arm speed the flight charts use: typical, or full power when the player picks their best throw.
+    private int activeMph() {
+        int max=prefs.getInt("player_max_arm_speed_mph",0);
+        if(prefs.getBoolean("use_best_throw",false)&&max>0)return max;
+        return prefs.getInt("player_arm_speed_mph",55);
+    }
+
+    // Distance only roughly pins down speed (form, spin and release angle also matter), so show about +/-10%.
+    private String speedRangeText(int mph) {
+        int low=Math.max(20,(int)Math.round(mph*.9)),high=(int)Math.round(mph*1.1);
+        return low+"–"+high+" mph";
+    }
+
+    private Disc referenceDriver() { return new Disc("","Driver","","",175,12,5,-1,3); }
+
+    // The arm speed at which a typical distance driver carries the given distance.
+    private int armSpeedForDriverFeet(double feet) {
+        Disc ref=referenceDriver();
+        int best=20;double bestDiff=Double.MAX_VALUE;
+        for(int mph=20;mph<=90;mph++) {
+            double diff=Math.abs(estimateFeet(ref,mph)-feet);
+            if(diff<bestDiff){bestDiff=diff;best=mph;}
+        }
+        return best;
     }
 
     private int estimateLateralFeet(Disc d,int mph) {
@@ -2389,9 +2456,11 @@ public class MainActivity extends Activity {
         return power<1?Math.min(1.5,1+(1-power)*.9):Math.max(.78,1-(power-1)*.6);
     }
 
+    // Turn and fade behaviour is tuned on a scale where a 12-speed driver reaches about 303 ft at 63 mph.
     private double armSpeedRatio(Disc disc,int mph) {
+        double effectiveMph=63*Math.pow(Math.max(1,driverCarry(mph))/303.5,1/1.18);
         double recommendedMph=disc.speed*3+27;
-        return Math.max(.20,Math.min(1.35,mph/recommendedMph));
+        return Math.max(.20,Math.min(1.35,effectiveMph/recommendedMph));
     }
 
     private String estimatedFinish(Disc d,int mph,boolean leftHandedThrow) {
@@ -3829,7 +3898,7 @@ public class MainActivity extends Activity {
             float feetScale=(bottom-top)/450f;
             tp.setStyle(Paint.Style.STROKE);tp.setStrokeWidth(dp(1));tp.setColor(GRID);
             canvas.drawLine(cx,top,cx,bottom,tp);
-            int mph=prefs.getInt("player_arm_speed_mph",55);
+            int mph=activeMph();
             Path path=flightPath(disc,mph,cx,bottom,top,feetScale,leftHanded);
             PathMeasure measure=new PathMeasure(path,false);
             float length=measure.getLength();

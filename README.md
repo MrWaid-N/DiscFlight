@@ -18,8 +18,8 @@
 - Overstable, neutral and understable labels, with a plain-English note on how the disc flies and release tips.
 
 ### Your arm and conditions
-- Set your **arm speed** once in the player profile; every chart uses it. Roughly 7.2 ft of extra carry per mph.
-- A live "average / driver distance" preview beside the arm speed slider helps if you don't know your mph.
+- Enter your average and best **distance-driver** throws once; the app estimates your arm speed (shown as a range) and every chart uses it. Switch between average and best throw on the flight page, or set the speed yourself with the slider.
+- The speed model is built from published release-speed and distance data and is still being calibrated with real throws.
 - **Elevation** setting: thinner air at altitude adds a little carry.
 - Distances are estimates for planning and fun, not measured flight data.
 
@@ -34,7 +34,7 @@
 - Targets scale to your average distance and arm speed. Results are tracked over time.
 
 ### Players and friends
-- Player profile with average distance (all discs), best throw (distance driver), arm speed and elevation.
+- Player profile with average distance (distance drivers), best throw (distance driver), arm speed and elevation.
 - Share your profile and bags with friends and view theirs. Compare their discs against yours at your arm speed.
 
 ### Look and feel
