@@ -44,7 +44,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
@@ -118,6 +121,7 @@ public class MainActivity extends Activity {
             this.brand=brand; this.name=name; this.plastic=plastic; this.color=color;
             this.weight=weight; this.speed=speed; this.glide=glide; this.turn=turn; this.fade=fade;
         }
+        FlightModel.Spec spec() { return new FlightModel.Spec(weight,speed,glide,turn,fade,stability); }
         String key() {
             return brand+"|"+name+"|"+plastic+"|"+color+"|"+weight+"|"+
                 formatFlightValue(speed)+"|"+formatFlightValue(glide)+"|"+turn+"|"+fade+
@@ -1054,8 +1058,7 @@ public class MainActivity extends Activity {
     }
 
     private double airDensityFactor() {
-        double elevation=prefs.getFloat("player_elevation_ft",DEFAULT_ELEVATION_FT);
-        return 1+.015*(elevation-DEFAULT_ELEVATION_FT)/1000.0;
+        return FlightModel.airDensityFactor(prefs.getFloat("player_elevation_ft",DEFAULT_ELEVATION_FT));
     }
 
     private double parseProfileDistance(String value) {
@@ -2373,39 +2376,8 @@ public class MainActivity extends Activity {
     }
 
 
-    // Share of a distance driver's carry that a disc of this speed reaches at the same arm speed.
-    private double speedCarryFactor(double speed) {
-        double[] f={.40,.50,.58,.68,.78,.84,.89,.92,.95,.97,.99,1.0,1.02,1.04};
-        double x=Math.max(1,Math.min(14,speed))-1;
-        int i=(int)Math.floor(x);
-        if(i>=f.length-1)return f[f.length-1];
-        return f[i]+(f[i+1]-f[i])*(x-i);
-    }
-
-    // Reference points (mph, ft) for a distance driver on flat ground. About 7.2 ft per mph from 45 to 70 mph (published release-speed study),
-    // 48-52 mph for 300-320 ft recreational drives, and steeper gains (15-20 ft per mph) at touring-pro speeds of 75-85 mph.
-    private static final double[][] DRIVER_CARRY={{20,94},{30,166},{40,238},{45,274},{50,310},{55,346},{60,382},{65,418},{70,454},{75,530},{80,625},{85,720}};
-
-    private double driverCarry(double mph) {
-        if(mph<=DRIVER_CARRY[0][0])return DRIVER_CARRY[0][1]*mph/DRIVER_CARRY[0][0];
-        for(int i=1;i<DRIVER_CARRY.length;i++) {
-            if(mph<=DRIVER_CARRY[i][0]) {
-                double t=(mph-DRIVER_CARRY[i-1][0])/(DRIVER_CARRY[i][0]-DRIVER_CARRY[i-1][0]);
-                return DRIVER_CARRY[i-1][1]+t*(DRIVER_CARRY[i][1]-DRIVER_CARRY[i-1][1]);
-            }
-        }
-        double[] last=DRIVER_CARRY[DRIVER_CARRY.length-1];
-        return last[1]+(mph-last[0])*19.0;
-    }
-
-    // Carry for a distance driver at this arm speed; other discs get a share of it by speed, glide and stability.
     private int estimateFeet(Disc d,int mph) {
-        double driver=driverCarry(mph);
-        double shape=1+.012*(d.glide-5)-.015*(d.effectiveFade()-3)+.01*(-d.effectiveTurn()-1);
-        shape=Math.max(.85,Math.min(1.12,shape));
-        double weightEffect=Math.max(.90,Math.min(1.02,1.05-d.weight/3500.0));
-        int feet=(int)Math.round(driver*speedCarryFactor(d.speed)*shape*weightEffect*airDensityFactor());
-        return Math.max(55,feet);
+        return FlightModel.estimateFeet(d.spec(),mph,airDensityFactor());
     }
 
     // Typical arm speed from the average driver distance, and a full-power speed from the best throw.
@@ -2433,35 +2405,15 @@ public class MainActivity extends Activity {
 
     private Disc referenceDriver() { return new Disc("","Driver","","",175,12,5,-1,3); }
 
-    // The arm speed at which a typical distance driver carries the given distance.
     private int armSpeedForDriverFeet(double feet) {
-        Disc ref=referenceDriver();
-        int best=20;double bestDiff=Double.MAX_VALUE;
-        for(int mph=20;mph<=90;mph++) {
-            double diff=Math.abs(estimateFeet(ref,mph)-feet);
-            if(diff<bestDiff){bestDiff=diff;best=mph;}
-        }
-        return best;
+        return FlightModel.armSpeedForDriverFeet(feet,airDensityFactor());
     }
 
-    private int estimateLateralFeet(Disc d,int mph) {
-        double power=armSpeedRatio(d,mph);
-        double turnFeet=-d.effectiveTurn()*Math.pow(power,1.2)*8.5;
-        double fadeFeet=d.effectiveFade()*fadeFactor(power)*11;
-        return (int)Math.round(turnFeet-fadeFeet);
-    }
+    private int estimateLateralFeet(Disc d,int mph) { return FlightModel.estimateLateralFeet(d.spec(),mph); }
 
-    // Under-powered throws lose speed early and fade harder; overpowered throws hold the line a little longer.
-    private double fadeFactor(double power) {
-        return power<1?Math.min(1.5,1+(1-power)*.9):Math.max(.78,1-(power-1)*.6);
-    }
+    private double fadeFactor(double power) { return FlightModel.fadeFactor(power); }
 
-    // Turn and fade behaviour is tuned on a scale where a 12-speed driver reaches about 303 ft at 63 mph.
-    private double armSpeedRatio(Disc disc,int mph) {
-        double effectiveMph=63*Math.pow(Math.max(1,driverCarry(mph))/303.5,1/1.18);
-        double recommendedMph=disc.speed*3+27;
-        return Math.max(.20,Math.min(1.35,effectiveMph/recommendedMph));
-    }
+    private double armSpeedRatio(Disc disc,int mph) { return FlightModel.armSpeedRatio(disc.spec(),mph); }
 
     private String estimatedFinish(Disc d,int mph,boolean leftHandedThrow) {
         int offset=estimateLateralFeet(d,mph)*(leftHandedThrow?-1:1);
@@ -3000,8 +2952,117 @@ public class MainActivity extends Activity {
             Button manage=secondaryButton("In the Bag");
             manage.setOnClickListener(v->showBagContents(bag));
             actions.addView(manage,new LinearLayout.LayoutParams(0,dp(46),1));
+            Button suggest=secondaryButton("Suggestions");
+            suggest.setOnClickListener(v->showSuggestions(bag));
+            LinearLayout.LayoutParams suggestParams=new LinearLayout.LayoutParams(0,dp(46),1);
+            suggestParams.leftMargin=dp(8);
+            actions.addView(suggest,suggestParams);
             item.addView(actions);
             content.addView(item,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+    }
+
+    private String discId(String brand,String name) {
+        return (brand+"|"+name).toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private Set<String> prefSet(String key) { return new HashSet<>(prefs.getStringSet(key,new HashSet<String>())); }
+
+    private void togglePrefSet(String key,String value,boolean on) {
+        Set<String> set=prefSet(key);
+        if(on)set.add(value);else set.remove(value);
+        prefs.edit().putStringSet(key,set).apply();
+    }
+
+    // Prefers a plastic the player liked, then one they already own from this brand, then the first listed.
+    private String suggestedPlastic(CatalogDisc c) {
+        String[] listed=c.plastics.isEmpty()?new String[0]:c.plastics.split(",");
+        Set<String> likedPlastics=prefSet("rec_liked_plastics");
+        for(String plastic:listed)
+            if(likedPlastics.contains(discId(c.brand,plastic.trim())))return plastic.trim();
+        for(Disc owned:discs)
+            if(owned.brand.equalsIgnoreCase(c.brand))
+                for(String plastic:listed)
+                    if(plastic.trim().equalsIgnoreCase(owned.plastic))return plastic.trim();
+        return listed.length>0?listed[0].trim():"Unspecified";
+    }
+
+    private void showSuggestions(final Bag bag) {
+        content.removeAllViews();
+        addTitle("Suggestions for "+bag.name,"Discs that would fill gaps in this bag at your throw speed.");
+        TextView back=linkButton("‹  All bags");
+        back.setOnClickListener(v->showBags());
+        content.addView(back,matchWrap(dp(44)));
+        int mph=activeMph();
+        ArrayList<Recommender.Item> bagItems=new ArrayList<>();
+        for(Disc d:discsInBag(bag))
+            bagItems.add(new Recommender.Item(discId(d.brand,d.name),d.brand+" "+d.name,d.spec()));
+        HashSet<String> owned=new HashSet<>();
+        for(Disc d:discs)owned.add(discId(d.brand,d.name));
+        final ArrayList<CatalogDisc> catalog=catalog();
+        final HashMap<String,CatalogDisc> byId=new HashMap<>();
+        ArrayList<Recommender.Item> items=new ArrayList<>();
+        for(CatalogDisc c:catalog) {
+            String id=discId(c.brand,c.name);
+            if(byId.containsKey(id))continue;
+            byId.put(id,c);
+            items.add(new Recommender.Item(id,c.brand+" "+c.name,
+                new FlightModel.Spec(175,c.speed,c.glide,c.turn,c.fade,0)));
+        }
+        List<Recommender.Suggestion> picks=Recommender.recommend(items,bagItems,owned,
+            prefSet("rec_liked"),prefSet("rec_hidden"),mph,airDensityFactor(),8);
+        TextView basis=smallText("Based on "+mph+" mph"+(bagItems.isEmpty()?"":" and the "+bagItems.size()+" discs in this bag")+". Distances are estimates for a 175 g disc.");
+        basis.setPadding(dp(4),0,dp(4),dp(8));
+        content.addView(basis);
+        if(picks.isEmpty())addEmptyCard("No suggestions","You've rated or own everything that fits. Clear ratings to see more.");
+        for(final Recommender.Suggestion pick:picks) {
+            final CatalogDisc c=byId.get(pick.item.id);
+            LinearLayout row=card();
+            TextView name=new TextView(this);
+            name.setText(c.brand+" "+c.name+"   "+formatFlightValue(c.speed)+" / "+formatFlightValue(c.glide)+" / "+formatFlightValue(c.turn)+" / "+formatFlightValue(c.fade));
+            name.setTextColor(INK);name.setTextSize(16);name.setTypeface(null,1);
+            row.addView(name);
+            int side=pick.finishFeet*(leftHanded?-1:1);
+            String finish=Math.abs(side)<2?"finishes straight":"finishes "+Math.abs(side)+" ft "+(side>0?"right":"left");
+            row.addView(smallText("About "+pick.carryFeet+" ft, "+finish+"  ·  "+suggestedPlastic(c)));
+            row.addView(smallText(pick.reason));
+            LinearLayout buttons=new LinearLayout(this);
+            Button add=primaryButton("Add");
+            add.setOnClickListener(v->{
+                Disc d=new Disc(c.brand,c.name,suggestedPlastic(c),nonempty(c.color,"Unknown"),175,c.speed,c.glide,c.turn,c.fade);
+                discs.add(d);
+                bag.discKeys.add(d.key());
+                trackEvent("suggestion_add");
+                saveData();
+                toast(c.name+" added to "+bag.name+".");
+                showSuggestions(bag);
+            });
+            Button like=secondaryButton(prefSet("rec_liked").contains(pick.item.id)?"Liked ✓":"Like");
+            like.setOnClickListener(v->{
+                boolean on=!prefSet("rec_liked").contains(pick.item.id);
+                togglePrefSet("rec_liked",pick.item.id,on);
+                togglePrefSet("rec_liked_plastics",discId(c.brand,suggestedPlastic(c)),on);
+                showSuggestions(bag);
+            });
+            Button hide=secondaryButton("Not for me");
+            hide.setOnClickListener(v->{
+                togglePrefSet("rec_hidden",pick.item.id,true);
+                showSuggestions(bag);
+            });
+            buttons.addView(add,new LinearLayout.LayoutParams(0,dp(44),1));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(44),1);lp.leftMargin=dp(6);
+            buttons.addView(like,lp);
+            LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(0,dp(44),1.3f);hp.leftMargin=dp(6);
+            buttons.addView(hide,hp);
+            LinearLayout.LayoutParams bp=matchWrap(dp(44));bp.topMargin=dp(8);
+            row.addView(buttons,bp);
+            LinearLayout.LayoutParams rp=matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT);rp.bottomMargin=dp(8);
+            content.addView(row,rp);
+        }
+        if(!prefSet("rec_hidden").isEmpty()) {
+            TextView reset=linkButton("Show discs I marked 'Not for me' again");
+            reset.setOnClickListener(v->{prefs.edit().remove("rec_hidden").apply();showSuggestions(bag);});
+            content.addView(reset,matchWrap(dp(44)));
         }
     }
 
@@ -3776,24 +3837,10 @@ public class MainActivity extends Activity {
         }
     }
 
-    // 0 before `from`, 1 after `to`, eased so slope is continuous (straight, then turn, then fade).
-    private float smoothRamp(float t,float from,float to,float power) {
-        float u=Math.max(0f,Math.min(1f,(t-from)/(to-from)));
-        return power<=1f?u*u*(3f-2f*u):(float)Math.pow(u,power);
-    }
-
-    // Release angle: hyzer > 0 (edge of the disc down on the fade side), anhyzer < 0, range -1..1.
-    private float understableness(Disc d) {
-        if(d.stability<0||(d.turn<=-2&&d.fade<=2))return 1f;
-        if(d.turn<=-1&&d.fade<=2)return .5f;
-        return 0f;
-    }
+    private float understableness(Disc d) { return FlightModel.understableness(d.spec()); }
 
     private int releaseFeet(Disc disc,int mph,float hyzer) {
-        int base=estimateFeet(disc,mph);
-        if(hyzer>=0)return Math.round(base*(1-.06f*hyzer));
-        float a=-hyzer;
-        return Math.round(base*(1-a*(.08f+.30f*understableness(disc))));
+        return FlightModel.releaseFeet(disc.spec(),mph,hyzer,airDensityFactor());
     }
 
     private Path flightPath(Disc disc,int mph,float startX,float startY,float top,
@@ -3803,34 +3850,11 @@ public class MainActivity extends Activity {
 
     private Path flightPath(Disc disc,int mph,float startX,float startY,float top,
                             float feetScale,boolean leftHanded,float hyzer) {
-        int feet=releaseFeet(disc,mph,hyzer);
-        float hz=Math.max(0f,hyzer),an=Math.max(0f,-hyzer),u=understableness(disc);
-        float normalized=Math.min(.96f,feet/450f);
-        float endY=startY-(startY-top)*normalized;
-        double power=armSpeedRatio(disc,mph);
-        float handDirection=leftHanded?-1f:1f;
-        float turnMul=Math.max(.05f,1f-.8f*hz+.55f*an);
-        float fadeMul=Math.max(.1f,1f+.35f*hz-an*(.35f+.4f*u));
-        float turnOffset=(float)(-disc.effectiveTurn()*Math.pow(power,1.2)*8.5)*feetScale*handDirection*turnMul;
-        float fadeOffset=(float)(-disc.effectiveFade()*fadeFactor(power)*11)*feetScale*handDirection*fadeMul;
-        float pull=-handDirection*hyzer*20f*feetScale;
-        float travel=startY-endY;
-        float lateralScale=Math.min(1f,travel*.38f/(Math.abs(turnOffset)+Math.abs(fadeOffset)+Math.abs(pull)));
-        turnOffset*=lateralScale;
-        fadeOffset*=lateralScale;
-        pull*=lateralScale;
-        float fadeStart=.45f-.09f*disc.stability+.12f*an*u;
+        float[][] points=FlightModel.flightPoints(disc.spec(),mph,leftHanded,hyzer,airDensityFactor(),
+            feetScale,startY-top);
         Path path=new Path();
         path.moveTo(startX,startY);
-        int steps=90;
-        for(int i=1;i<=steps;i++) {
-            float t=i/(float)steps;
-            float x=startX+turnOffset*smoothRamp(t,.12f,.62f-.07f*disc.stability,1f)
-                +fadeOffset*smoothRamp(t,fadeStart,1f,2.2f)
-                +pull*smoothRamp(t,.02f,.6f,1f);
-            float y=startY-travel*(t-.1f*t*t*t)/.9f;
-            path.lineTo(x,y);
-        }
+        for(int i=1;i<points.length;i++)path.lineTo(startX+points[i][0],startY-points[i][1]);
         return path;
     }
 

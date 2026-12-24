@@ -53,3 +53,9 @@ Plain Java with no AndroidX, Gradle or Play Services. The sources are in `java/`
 
 ## Disclaimer
 Flight paths and distances are illustrative estimates based on flight numbers, arm speed, weight and elevation. Real flights vary with wind, release, spin and plastic wear.
+
+## Suggestions
+Each bag has a Suggestions page that recommends discs filling distance and stability gaps at your throw speed, with a reason, a suggested plastic, and Like / Not for me feedback. Everything runs on the device.
+
+## Development
+The flight physics lives in `FlightModel.java` and the recommender in `Recommender.java`, both plain Java. Run `test/run.sh` to check them on any JVM.
