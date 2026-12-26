@@ -29,6 +29,11 @@
 - Create any number of **bags** for different courses or brands.
 - Edit a disc's info any time, including overstable or understable tendency.
 
+### Measured throws
+- The **Throws** tab measures a throw with GPS (plain Android location, foreground only, no Play Services): mark the start and the landing, and only the distance is saved.
+- Optionally note how it flew: release angle, shot, power, early flight, turn, fade, where it finished, landing and wind.
+- After 3 good driver throws it can update your average and best distance (with undo), and suggest a stability change for a disc that keeps finishing differently from its chart.
+
 ### Training
 - Drills for putting (C1 and C2 ladders), approaches, scramble saves, distance control with midranges, fairway drivers and distance drivers, tee-shot fairway tests, hyzer flip-ups and anhyzer flex shots.
 - Targets scale to your average distance and arm speed. Results are tracked over time.

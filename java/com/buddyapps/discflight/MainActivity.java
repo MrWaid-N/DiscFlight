@@ -686,6 +686,7 @@ public class MainActivity extends Activity {
         else if ("profile".equals(next)) showProfile();
         else if ("feedback".equals(next)) showDiagnostics();
         else if ("training".equals(next)) showTraining();
+        else if ("throws".equals(next)) showThrows();
         else showFlight();
     }
 
@@ -695,6 +696,7 @@ public class MainActivity extends Activity {
         nav.removeAllViews();
         addNav("Flight", "flight");
         if(featureOn("training"))addNav("Training", "training");
+        addNav("Throws", "throws");
         addNav("Bag", "collection");
         if(featureOn("feedback"))addNav("Feedback", "feedback");
     }
@@ -1826,6 +1828,408 @@ public class MainActivity extends Activity {
         if(!any)c.addView(smallText("Play a drill and every attempt is scored here: make % by distance and overall for C1, C2, approach, midrange, fairway, distance and tee shots."));
         content.addView(c,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
     }
+
+    // ---- Measured throws: GPS marks at release and landing (foreground only, nothing but the distance is saved) ----
+    private static final int LOCATION_REQUEST=77;
+    private ThrowMeasure.Mark throwStart,throwLand;
+    private int throwDiscIndex=0;
+    private android.location.LocationListener gpsListener;
+    private final android.os.Handler gpsHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable gpsTimeout;
+    private boolean pendingMarkIsStart;
+    // Optional flight notes for the throw being measured: indexes into FLIGHT_OPTIONS.
+    private final int[] flightSel=new int[9];
+    private static final String[] FLIGHT_TITLES={"Release angle","Shot","Power","Early flight","Turn you saw","Fade you saw","Where it finished","Landing","Wind"};
+    private static final String[][] FLIGHT_OPTIONS={
+        {"Flat","Hyzer ~10°","Hyzer ~20°","Hyzer ~30°","Anhyzer ~10°","Anhyzer ~20°","Anhyzer ~30°"},
+        {"Backhand","Forehand"},
+        {"Full power","Controlled","Easy"},
+        {"Not sure","Flipped up toward flat","Held its angle","Dropped early"},
+        {"Not sure","No turn","Slight turn","Big turn"},
+        {"Not sure","No fade","Slight fade","Hard fade"},
+        {"Not sure","Far to the fade side (~45 ft)","Fade side (~30 ft)","Slightly fade side (~12 ft)","Straight","Slightly turn side (~12 ft)","Turn side (~25 ft)","Far to the turn side (~45 ft)"},
+        {"Stuck or slid a little","Skipped or rolled some","Rolled far"},
+        {"Calm","Light headwind","Light tailwind","Light crosswind","Strong wind"}};
+    private static final double[] HYZER_VALUES={0,.33,.67,1,-.33,-.67,-1};
+    private static final double[] FINISH_FEET={Double.NaN,-45,-30,-12,0,12,25,45};
+
+    private ArrayList<Disc> throwDiscChoices() {
+        ArrayList<Disc> list=discsInCurrentBag();
+        if(list.isEmpty())list=new ArrayList<>(discs);
+        return list;
+    }
+
+    private org.json.JSONArray throwLog() {
+        try { return new org.json.JSONArray(prefs.getString("throw_log","[]")); }
+        catch(org.json.JSONException e) { return new org.json.JSONArray(); }
+    }
+
+    private FlightModel.Spec throwSpec(JSONObject o) {
+        return new FlightModel.Spec(o.optDouble("w",175),o.optDouble("sp"),o.optDouble("gl"),o.optDouble("tu"),o.optDouble("fa"),o.optInt("st"));
+    }
+
+    private void showThrows() {
+        content.removeAllViews();
+        addTitle("Measured throws","Mark where you threw from and where the disc landed. Distances are measured on this phone with GPS, never uploaded, and used to calibrate your flight estimates.");
+        final ArrayList<Disc> choices=throwDiscChoices();
+        if(choices.isEmpty()) {
+            addEmptyCard("No discs yet","Add a disc to a bag first, then measure a throw with it.");
+            return;
+        }
+        if(throwDiscIndex>=choices.size())throwDiscIndex=0;
+
+        LinearLayout c=card();
+        c.addView(cardLabel("MEASURE A THROW"));
+        Spinner discSpinner=new Spinner(this);
+        ArrayList<String> labels=new ArrayList<>();
+        for(Disc d:choices)labels.add(d.brand+" "+d.name+" · "+d.flightNumbers());
+        ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,labels);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        discSpinner.setAdapter(adapter);
+        discSpinner.setSelection(throwDiscIndex);
+        discSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(AdapterView<?> p,View v,int pos,long id) { throwDiscIndex=pos; }
+            public void onNothingSelected(AdapterView<?> p) {}
+        });
+        c.addView(discSpinner);
+        c.addView(smallText("Stand still at your release spot, tap Mark start, and keep the phone out where it can see the sky. Then walk to the disc and tap Mark landing. Location is only read while you are on this screen."));
+        final TextView startStatus=smallText(throwStart==null?"Start: not marked":"Start marked  ·  accuracy ±"+Math.round(throwStart.accuracyM*ThrowMeasure.METERS_TO_FEET)+" ft");
+        startStatus.setTextColor(INK);
+        final TextView landStatus=smallText(throwLand==null?"Landing: not marked":"Landing marked  ·  accuracy ±"+Math.round(throwLand.accuracyM*ThrowMeasure.METERS_TO_FEET)+" ft");
+        landStatus.setTextColor(INK);
+        c.addView(cardLabel("HOW DID IT FLY? (OPTIONAL)"));
+        c.addView(smallText("Fade side is where the disc falls at the end (left for a right-hand backhand). Turn side is the other way. Anything you set here is saved with the throw."));
+        for(int k=0;k<FLIGHT_TITLES.length;k++)addFlightSpinner(c,k);
+        Button markStart=primaryButton("1. Mark start");
+        markStart.setOnClickListener(v->beginMark(true,startStatus));
+        c.addView(startStatus);
+        c.addView(markStart,matchWrap(dp(48)));
+        Button markLand=primaryButton("2. Mark landing");
+        markLand.setOnClickListener(v->{
+            if(throwStart==null){toast("Mark the start first.");return;}
+            beginMark(false,landStatus);
+        });
+        c.addView(landStatus);
+        c.addView(markLand,matchWrap(dp(48)));
+        if(throwStart!=null&&throwLand!=null) {
+            final double ft=ThrowMeasure.distanceFeet(throwStart,throwLand);
+            final double err=ThrowMeasure.uncertaintyFeet(throwStart,throwLand);
+            Disc d=choices.get(throwDiscIndex);
+            int predicted=estimateFeet(d,activeMph());
+            TextView result=smallText("Measured "+Math.round(ft)+" ft  ±"+Math.round(err)+" ft   ·   estimate for this disc "+predicted+" ft"+
+                (err>ThrowMeasure.MAX_USABLE_ERROR_FT?"\nThe GPS error is large, so this throw will be saved but not used for calibration. Try again outdoors with a clear sky, or enter a distance by hand.":""));
+            result.setTextColor(INK);result.setTextSize(16);result.setPadding(0,dp(8),0,dp(4));
+            c.addView(result);
+            Button save=primaryButton("Save this throw");
+            save.setOnClickListener(v->{saveThrow(d,ft,err,false);throwStart=null;throwLand=null;showThrows();});
+            c.addView(save,matchWrap(dp(48)));
+        }
+        Button manual=secondaryButton("Enter a distance by hand instead");
+        manual.setOnClickListener(v->promptManualThrow(choices.get(throwDiscIndex)));
+        c.addView(manual,matchWrap(dp(46)));
+        if(throwStart!=null||throwLand!=null) {
+            Button reset=secondaryButton("Clear marks");
+            reset.setOnClickListener(v->{throwStart=null;throwLand=null;showThrows();});
+            c.addView(reset,matchWrap(dp(42)));
+        }
+        content.addView(c,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        addCalibrationCard();
+        addStabilityCard();
+        addThrowHistoryCard();
+    }
+
+    private void promptManualThrow(final Disc d) {
+        final EditText dist=decimalNumberField("Distance (feet)");
+        LinearLayout form=new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20),dp(4),dp(20),dp(8));
+        form.addView(formLabel("Distance measured with a tape, rangefinder or by pacing (feet)"));form.addView(dist);
+        new AlertDialog.Builder(this).setTitle(d.name).setView(form).setNegativeButton("Cancel",null)
+            .setPositiveButton("Save",(dialog,which)->{
+                double ft=parseProfileDistance(dist.getText().toString());
+                if(Double.isNaN(ft)||ft<10){toast("Enter a distance from 10 to 2000 feet.");return;}
+                saveThrow(d,ft,0,true);showThrows();
+            }).show();
+    }
+
+    private void addFlightSpinner(LinearLayout c,final int k) {
+        TextView label=smallText(FLIGHT_TITLES[k]);label.setTextColor(INK);label.setPadding(0,dp(6),0,0);
+        c.addView(label);
+        Spinner sp=new Spinner(this);
+        sp.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,FLIGHT_OPTIONS[k]));
+        sp.setSelection(flightSel[k]);
+        sp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            public void onItemSelected(AdapterView<?> p,View v,int pos,long id) { flightSel[k]=pos; }
+            public void onNothingSelected(AdapterView<?> p) {}
+        });
+        c.addView(sp,matchWrap(dp(44)));
+    }
+
+    // The disc's identity without its stability notch, so saved throws still match after a stability change.
+    private String discIdent(Disc d) {
+        String key=d.key();
+        return d.stability==0?key:key.substring(0,key.lastIndexOf("|s"));
+    }
+
+    private void saveThrow(Disc d,double feet,double errFeet,boolean manual) {
+        try {
+            JSONObject o=new JSONObject();
+            o.put("t",System.currentTimeMillis());
+            o.put("name",d.brand+" "+d.name);o.put("id",discIdent(d));
+            o.put("w",d.weight);o.put("sp",d.speed);o.put("gl",d.glide);o.put("tu",d.turn);o.put("fa",d.fade);o.put("st",d.stability);
+            o.put("ft",Math.round(feet));o.put("err",Math.round(errFeet));
+            o.put("mph",activeMph());o.put("manual",manual);
+            double hyz=HYZER_VALUES[flightSel[0]];
+            o.put("hyz",hyz);o.put("rel",flightSel[0]);o.put("shot",flightSel[1]);o.put("pow",flightSel[2]);
+            o.put("early",flightSel[3]);o.put("turnSeen",flightSel[4]);o.put("fadeSeen",flightSel[5]);
+            o.put("fin",flightSel[6]);o.put("roll",flightSel[7]);o.put("wind",flightSel[8]);o.put("lh",leftHanded);
+            o.put("pred",FlightModel.releaseFeet(d.spec(),activeMph(),(float)hyz,airDensityFactor()));
+            org.json.JSONArray log=throwLog();
+            log.put(o);
+            prefs.edit().putString("throw_log",log.toString()).apply();
+            for(int k=3;k<=6;k++)flightSel[k]=0;
+            toast("Throw saved");
+        } catch(org.json.JSONException e) { toast("Couldn't save the throw."); }
+    }
+
+    // Strong wind and long rolls don't say much about the disc, so they stay out of calibration.
+    private boolean cleanThrow(JSONObject o) {
+        return o.optInt("wind")!=4&&o.optInt("roll")!=2;
+    }
+
+    // Ratio of measured to estimated carry for every usable driver throw, using today's arm speed and the release angle used.
+    private ArrayList<Double> throwRatios() {
+        ArrayList<Double> ratios=new ArrayList<>();
+        org.json.JSONArray log=throwLog();
+        for(int i=0;i<log.length();i++) {
+            JSONObject o=log.optJSONObject(i);
+            if(o==null||!cleanThrow(o))continue;
+            if(!ThrowMeasure.usableForCalibration(o.optDouble("sp"),o.optDouble("ft"),o.optDouble("err")))continue;
+            int predicted=FlightModel.releaseFeet(throwSpec(o),activeMph(),(float)o.optDouble("hyz",0),airDensityFactor());
+            if(predicted>0)ratios.add(o.optDouble("ft")/predicted);
+        }
+        return ratios;
+    }
+
+    // Disc stability suggestions from where flat backhand throws finished compared with the model, once a disc has enough throws.
+    private void addStabilityCard() {
+        java.util.LinkedHashMap<String,ArrayList<Double>> diffs=new java.util.LinkedHashMap<>();
+        java.util.HashMap<String,Disc> owner=new java.util.HashMap<>();
+        for(Disc d:discs)owner.put(discIdent(d),d);
+        org.json.JSONArray log=throwLog();
+        for(int i=0;i<log.length();i++) {
+            JSONObject o=log.optJSONObject(i);
+            if(o==null||!cleanThrow(o))continue;
+            Disc d=owner.get(o.optString("id"));
+            int fin=o.optInt("fin");
+            if(d==null||fin<=0||o.optInt("rel")!=0||o.optInt("shot")!=0||o.optInt("pow")==2)continue;
+            double expected=FlightModel.estimateLateralFeet(d.spec(),o.optInt("mph",activeMph()));
+            if(!diffs.containsKey(d.name))diffs.put(d.name,new ArrayList<Double>());
+            diffs.get(d.name).add(FINISH_FEET[fin]-expected);
+        }
+        LinearLayout c=null;
+        for(String name:diffs.keySet()) {
+            ArrayList<Double> list=diffs.get(name);
+            Disc d=null;
+            for(Disc x:discs)if(x.name.equals(name))d=x;
+            if(d==null||list.size()<ThrowMeasure.MIN_THROWS_TO_CALIBRATE)continue;
+            double diff=ThrowMeasure.median(list);
+            int next=diff>12?d.stability-1:diff<-12?d.stability+1:d.stability;
+            if(next<-1||next>1||next==d.stability)continue;
+            if(c==null){c=card();c.addView(cardLabel("DISC STABILITY SUGGESTIONS"));}
+            final Disc target=d;final int newStability=next;
+            TextView t=smallText(d.brand+" "+d.name+": in "+list.size()+" flat backhand throws it finished about "+Math.round(Math.abs(diff))+" ft more to the "+
+                (diff>0?"turn":"fade")+" side than the chart shows. Mark it "+(next<0?"understable":next>0?"overstable":"neutral")+"?");
+            t.setTextColor(INK);t.setPadding(0,dp(4),0,dp(4));
+            c.addView(t);
+            Button apply=secondaryButton("Mark "+d.name+" "+(next<0?"understable":next>0?"overstable":"neutral"));
+            apply.setOnClickListener(v->{
+                String oldKey=target.key();
+                target.stability=newStability;
+                String newKey=target.key();
+                for(Bag bag:bags) {
+                    int i=bag.discKeys.indexOf(oldKey);
+                    if(i>=0){bag.discKeys.remove(i);if(!bag.discKeys.contains(newKey))bag.discKeys.add(i,newKey);}
+                }
+                saveData();toast("Stability updated. You can change it again from the disc's edit screen.");showThrows();
+            });
+            c.addView(apply,matchWrap(dp(44)));
+        }
+        if(c!=null)content.addView(c,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    private void shareThrowLog() {
+        Intent send=new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT,"DiscFlight measured throws");
+        send.putExtra(Intent.EXTRA_TEXT,"DISCFLIGHT_THROWS_V1\n"+throwLog().toString());
+        try { startActivity(Intent.createChooser(send,"Share throw log")); }
+        catch(android.content.ActivityNotFoundException e) { toast("No app is available to share the log."); }
+    }
+
+    private void addCalibrationCard() {
+        LinearLayout c=card();
+        c.addView(cardLabel("CALIBRATE MY FLIGHTS"));
+        ArrayList<Double> ratios=throwRatios();
+        double ratio=ThrowMeasure.typicalRatio(ratios);
+        if(ratios.size()<ThrowMeasure.MIN_THROWS_TO_CALIBRATE) {
+            c.addView(smallText("Measure at least "+ThrowMeasure.MIN_THROWS_TO_CALIBRATE+" good distance-driver throws (speed 9 or more, 100 ft or longer, GPS error under "+Math.round(ThrowMeasure.MAX_USABLE_ERROR_FT)+" ft) before your estimates can be adjusted. You have "+ratios.size()+"."));
+        } else {
+            TextView t=smallText("Across "+ratios.size()+" driver throws, you throw about "+Math.round(ratio*100)+"% of the estimate.");
+            t.setTextColor(INK);t.setTextSize(15);c.addView(t);
+            if(Math.abs(ratio-1)<.04)c.addView(smallText("Your profile already matches your measured throws."));
+            else {
+                c.addView(smallText("Calibrating updates your average driver distance (and your best, if you threw farther), which recalculates your arm speed and every chart. You can undo it."));
+                Button apply=primaryButton("Update my profile from these throws");
+                apply.setOnClickListener(v->applyThrowCalibration(ratio));
+                c.addView(apply,matchWrap(dp(48)));
+            }
+        }
+        if(prefs.contains("calib_prev_avg")) {
+            Button undo=secondaryButton("Undo last calibration");
+            undo.setOnClickListener(v->{
+                prefs.edit().putFloat("player_average_feet",prefs.getFloat("calib_prev_avg",0))
+                    .putFloat("player_best_feet",prefs.getFloat("calib_prev_best",0))
+                    .remove("calib_prev_avg").remove("calib_prev_best").apply();
+                updateArmSpeedsFromDistances();
+                toast("Profile restored");showThrows();
+            });
+            c.addView(undo,matchWrap(dp(44)));
+        }
+        c.addView(smallText("GPS measures release-to-landing distance only, not the flight path. Wind, release angle and the disc rolling after it lands all affect the number."));
+        content.addView(c,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    private void applyThrowCalibration(final double ratio) {
+        double oldAvg=prefs.getFloat("player_average_feet",0),oldBest=prefs.getFloat("player_best_feet",0);
+        final double newAvg=Math.round(estimateFeet(referenceDriver(),prefs.getInt("player_arm_speed_mph",55))*ratio);
+        double longest=0;
+        org.json.JSONArray log=throwLog();
+        for(int i=0;i<log.length();i++) {
+            JSONObject o=log.optJSONObject(i);
+            if(o!=null&&ThrowMeasure.usableForCalibration(o.optDouble("sp"),o.optDouble("ft"),o.optDouble("err")))longest=Math.max(longest,o.optDouble("ft"));
+        }
+        final double newBest=Math.max(oldBest,longest);
+        new AlertDialog.Builder(this).setTitle("Update profile?")
+            .setMessage("Average distance: "+formatWeight(oldAvg)+" → "+formatWeight(newAvg)+" ft\nPersonal best: "+formatWeight(oldBest)+" → "+formatWeight(newBest)+" ft")
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Update",(dialog,which)->{
+                prefs.edit().putFloat("calib_prev_avg",(float)oldAvg).putFloat("calib_prev_best",(float)oldBest)
+                    .putFloat("player_average_feet",(float)newAvg).putFloat("player_best_feet",(float)newBest).apply();
+                updateArmSpeedsFromDistances();
+                showThrows();
+            }).show();
+    }
+
+    private void addThrowHistoryCard() {
+        LinearLayout c=card();
+        c.addView(cardLabel("SAVED THROWS"));
+        final org.json.JSONArray log=throwLog();
+        if(log.length()==0)c.addView(smallText("No measured throws yet."));
+        java.text.DateFormat df=java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT);
+        for(int i=log.length()-1;i>=0;i--) {
+            final int index=i;
+            JSONObject o=log.optJSONObject(i);
+            if(o==null)continue;
+            int pred=FlightModel.releaseFeet(throwSpec(o),activeMph(),(float)o.optDouble("hyz",0),airDensityFactor());
+            String err=o.optBoolean("manual")?"entered by hand":"±"+o.optInt("err")+" ft GPS";
+            TextView row=smallText(o.optString("name")+"  ·  "+o.optInt("ft")+" ft  ("+err+")\n"+FLIGHT_OPTIONS[0][Math.max(0,Math.min(6,o.optInt("rel")))]+(o.optInt("fin")>0?"  ·  "+FLIGHT_OPTIONS[6][o.optInt("fin")]:"")+"\nEstimate now "+pred+" ft  ·  "+df.format(new java.util.Date(o.optLong("t")))+"  ·  tap to delete");
+            row.setPadding(0,dp(6),0,dp(6));
+            row.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Delete this throw?")
+                .setNegativeButton("Cancel",null)
+                .setPositiveButton("Delete",(dialog,which)->{
+                    org.json.JSONArray kept=new org.json.JSONArray();
+                    for(int k=0;k<log.length();k++)if(k!=index)kept.put(log.opt(k));
+                    prefs.edit().putString("throw_log",kept.toString()).apply();
+                    showThrows();
+                }).show());
+            c.addView(row);
+        }
+        if(log.length()>0) {
+            Button shareLog=secondaryButton("Share throw log (for sim testing)");
+            shareLog.setOnClickListener(v->shareThrowLog());
+            c.addView(shareLog,matchWrap(dp(44)));
+            Button clear=secondaryButton("Delete all saved throws");
+            clear.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Delete all saved throws?")
+                .setMessage("Your profile stays as it is.")
+                .setNegativeButton("Cancel",null)
+                .setPositiveButton("Delete all",(dialog,which)->{prefs.edit().remove("throw_log").apply();showThrows();}).show());
+            c.addView(clear,matchWrap(dp(44)));
+        }
+        content.addView(c,matchWrap(ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    private void beginMark(boolean isStart,TextView status) {
+        pendingMarkIsStart=isStart;
+        if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            new AlertDialog.Builder(this).setTitle("Precise location")
+                .setMessage("DiscFlight needs your precise location for the moment you mark each end of a throw, to measure the distance. It is only read while this screen is open, it stays on this phone, and only the distance is saved.")
+                .setNegativeButton("Not now",null)
+                .setPositiveButton("Continue",(d,w)->requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION},LOCATION_REQUEST)).show();
+            return;
+        }
+        collectMark(isStart,status);
+    }
+
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results) {
+        super.onRequestPermissionsResult(code,permissions,results);
+        if(code!=LOCATION_REQUEST)return;
+        if(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)toast("Location allowed. Tap the mark button again.");
+        else toast("Precise location is needed to measure a throw. You can still enter a distance by hand.");
+    }
+
+    private void collectMark(final boolean isStart,final TextView status) {
+        stopGps();
+        final android.location.LocationManager lm=(android.location.LocationManager)getSystemService(Context.LOCATION_SERVICE);
+        if(lm==null||!lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER)) {
+            toast("Turn on location (GPS) in your phone settings.");
+            return;
+        }
+        final ArrayList<ThrowMeasure.Fix> fixes=new ArrayList<>();
+        final int[] good={0};
+        final Runnable finish=()->{
+            stopGps();
+            ThrowMeasure.Mark m=ThrowMeasure.markFromFixes(fixes);
+            if(m==null){toast("No GPS signal. Move to a clearer spot and try again.");if(page.equals("throws"))showThrows();return;}
+            if(isStart)throwStart=m;else throwLand=m;
+            if(m.accuracyM>ThrowMeasure.GOOD_ACCURACY_M*1.5)toast("GPS accuracy is weak here (±"+Math.round(m.accuracyM*ThrowMeasure.METERS_TO_FEET)+" ft).");
+            if(page.equals("throws"))showThrows();
+        };
+        gpsListener=new android.location.LocationListener() {
+            public void onLocationChanged(android.location.Location loc) {
+                if(!loc.hasAccuracy())return;
+                fixes.add(new ThrowMeasure.Fix(loc.getLatitude(),loc.getLongitude(),loc.getAccuracy()));
+                if(loc.getAccuracy()<=ThrowMeasure.GOOD_ACCURACY_M)good[0]++;
+                status.setText("Reading GPS… "+fixes.size()+" readings  ·  now ±"+Math.round(loc.getAccuracy()*ThrowMeasure.METERS_TO_FEET)+" ft. Stand still.");
+                if(good[0]>=6)finish.run();
+            }
+            public void onStatusChanged(String provider,int st,Bundle extras) {}
+            public void onProviderEnabled(String provider) {}
+            public void onProviderDisabled(String provider) {}
+        };
+        try {
+            lm.requestLocationUpdates(android.location.LocationManager.GPS_PROVIDER,1000,0,gpsListener);
+        } catch(SecurityException e) { toast("Location permission was denied.");stopGps();return; }
+        status.setText("Reading GPS… stand still for a few seconds.");
+        gpsTimeout=finish;
+        gpsHandler.postDelayed(finish,25000);
+    }
+
+    private void stopGps() {
+        if(gpsTimeout!=null){gpsHandler.removeCallbacks(gpsTimeout);gpsTimeout=null;}
+        if(gpsListener!=null) {
+            android.location.LocationManager lm=(android.location.LocationManager)getSystemService(Context.LOCATION_SERVICE);
+            if(lm!=null)lm.removeUpdates(gpsListener);
+            gpsListener=null;
+        }
+    }
+
+    @Override protected void onPause() {
+        stopGps();
+        super.onPause();
+    }
+
 
     private void showTraining() {
         content.removeAllViews();

@@ -1,6 +1,7 @@
 import com.buddyapps.discflight.FlightModel;
 import com.buddyapps.discflight.FlightModel.Spec;
 import com.buddyapps.discflight.Recommender;
+import com.buddyapps.discflight.ThrowMeasure;
 import java.util.*;
 
 /** Run: see test/run.sh. Plain JVM checks of the flight model; no Android needed. */
@@ -61,5 +62,18 @@ public class FlightModelTest {
         Set<String> hidden=new HashSet<>(Arrays.asList(r.get(0).item.id));
         List<Recommender.Suggestion> r2=Recommender.recommend(catalog,bag,owned,new HashSet<String>(),hidden,47,air,5);
         check("hidden discs are not suggested",r2.stream().noneMatch(s->s.item.id.equals(r.get(0).item.id)));
+
+        // GPS throw measurement
+        java.util.List<ThrowMeasure.Fix> fs=new ArrayList<>();
+        for(int i=0;i<7;i++)fs.add(new ThrowMeasure.Fix(41.6820+i*1e-7,-85.9767,4+i%3));
+        fs.add(new ThrowMeasure.Fix(41.6900,-85.9000,40)); // wild outlier
+        ThrowMeasure.Mark start=ThrowMeasure.markFromFixes(fs);
+        ThrowMeasure.Mark land=ThrowMeasure.markFromFixes(java.util.Arrays.asList(new ThrowMeasure.Fix(41.6820+91.44/111195.0,-85.9767,5)));
+        double ft=ThrowMeasure.distanceFeet(start,land);
+        check("30 yd north reads about 300 ft despite an outlier fix",Math.abs(ft-300)<3);
+        check("uncertainty combines both ends",Math.abs(ThrowMeasure.uncertaintyFeet(start,land)-Math.sqrt(16+25)*3.28084)<2);
+        check("too few throws never calibrate",ThrowMeasure.typicalRatio(Arrays.asList(1.2,1.2))==0);
+        check("ratio is the median, clamped",Math.abs(ThrowMeasure.typicalRatio(Arrays.asList(.9,.95,3.0))-.95)<1e-9&&ThrowMeasure.typicalRatio(Arrays.asList(5.0,6.0,7.0))==1.5);
+        check("noisy or short throws are not used",!ThrowMeasure.usableForCalibration(12,300,40)&&!ThrowMeasure.usableForCalibration(5,200,5)&&ThrowMeasure.usableForCalibration(12,300,10));
     }
 }
