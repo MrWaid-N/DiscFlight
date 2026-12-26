@@ -50,6 +50,9 @@
 ## Privacy
 Everything is stored on your phone. DiscFlight has no internet permission, no tracking or analytics sent anywhere and no Google Play Services dependency.
 
+## Help calibrate
+Try the **Throws** tab on a few real throws, then use **Share throw log** and send it to the developer (or open an issue and paste it). Throw logs hold distances and flight notes only, never locations.
+
 ## Install
 Download the latest APK from the [Releases page](https://github.com/MrWaid-N/DiscFlight/releases/latest/download/app.apk) and open it on your Android phone (Android 8.0 or newer). You may need to allow installs from your browser or file manager.
 
